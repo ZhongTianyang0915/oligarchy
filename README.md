@@ -1,7 +1,7 @@
 # Oligarchy · 寡政
 
 An offline-first notebook, task list and personal ledger for Windows and Android. Keep dated journal entries, search notes, check off tasks and record transactions without signing in. The desktop Notes view also includes a Matrix theme with animated rain.
-
+（The Theory and Practice of Oligarchical Collectivism）
 **[Download builds](https://github.com/OzakiKoyo/oligarchy/releases/latest)** · **[简体中文](#简体中文)**
 
 ## Run
@@ -28,7 +28,7 @@ Keep both directories under `work`. Use Node.js 24, npm and Windows PowerShell.
 ## 简体中文
 
 寡政是一款以本地存储为主的笔记、待办和记账应用。无需登录即可撰写按日期整理的日记、搜索笔记、管理待办、记录收支。Windows 版笔记页支持 Matrix 主题和动态字符雨。
-
+（《寡头政治集体主义的理论与实践》）
 ### 下载安装
 
 前往 **[版本发布页](https://github.com/OzakiKoyo/oligarchy/releases/latest)**，选择对应平台，并用 SHA256SUMS.txt 核对下载文件。

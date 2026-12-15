@@ -1,0 +1,47 @@
+/* PICO OS presents this activity in a resizable Android window. */
+button, select, input:not([type="hidden"], [type="checkbox"], [type="radio"]) {
+  min-block-size: 40px;
+}
+.app-bar button, .app-bar select, .app-bar input, .toolbar button {
+  min-block-size: 40px;
+}
+.app-bar, html[lang="en"] .notes-app-bar {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+}
+.app-bar button { white-space: nowrap; }
+.sidebar-actions { gap: 6px; }
+.editor-shell { padding-inline: clamp(12px, 2vw, 26px); }
+.toolbar, html[lang="en"] .toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  min-block-size: 54px;
+}
+.toolbar > * { flex-shrink: 0; }
+dialog {
+  max-width: min(540px, calc(100vw - 24px));
+  overflow: auto;
+}
+.dialog-actions { flex-wrap: wrap; }
+
+@media (min-width: 960px) {
+  .mobile-add-pane { display: inline-block; }
+}
+
+@media (max-width: 959px) {
+  .workspace:has(.parallel-pane) { flex-direction: column; }
+  .workspace:has(.parallel-pane) > :is(.sidebar, .outline-panel) {
+    position: absolute;
+    inset-block: 0;
+    z-index: 5;
+  }
+  .workspace:has(.parallel-pane) > .outline-panel { inset-inline-end: 0; }
+  .workspace:has(.parallel-pane) > #sidebar-resize {
+    position: absolute;
+    inset-block: 0;
+    left: var(--sidebar-width, min(225px, 40vw));
+  }
+  .parallel-pane { border-left: 0; border-top: 1px solid var(--border); }
+  .workspace:has(.parallel-pane) .document { min-height: 0; }
+}

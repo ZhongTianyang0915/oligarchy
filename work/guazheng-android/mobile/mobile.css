@@ -1,0 +1,18 @@
+html { -webkit-text-size-adjust: 100%; }
+.mobile-add-pane { display: none; }
+body { height: 100dvh; }
+.app-bar { gap: 5px; padding: 6px; }
+.app-bar button, .app-bar select, .app-bar input, .toolbar button { min-height: 36px; }
+.document-head { flex-wrap: wrap; padding: 5px; }
+#note-title { flex: 1 1 100px; min-width: 0; }
+.toolbar { max-height: 88px; overflow: auto; }
+.editor-shell { padding-inline: 10px; }
+#task-view { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+.task-quick { max-width: calc(100vw - 24px); }
+dialog { max-height: 85dvh; max-width: calc(100vw - 24px); }
+dialog input, dialog select, dialog textarea { min-width: 0; max-width: 100%; }
+.format-popover { max-width: calc(100vw - 24px); }
+#settings-dialog label:has(#login-start) { display: none; }
+#sidebar-resize { width: 14px; }
+#tutorial { max-height: 36dvh; }
+body:has(#task-panel:not([hidden])) > #tutorial { bottom: 8px; }

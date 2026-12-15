@@ -1,0 +1,17 @@
+{
+  "name": "siji",
+  "productName": "Oligarchy",
+  "version": "1.0.41",
+  "private": true,
+  "description": "離線日誌與筆記",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "node scripts/smoke.cjs",
+    "package:win": "node scripts/package-win.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.3.1",
+    "playwright-core": "1.65.0"
+  }
+}

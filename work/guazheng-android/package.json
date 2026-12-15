@@ -1,0 +1,20 @@
+{
+  "name": "guazheng-android",
+  "version": "1.0.0",
+  "description": "Guazheng offline Android app",
+  "scripts": {
+    "prepare:web": "node prepare.cjs",
+    "sync:android": "node prepare.cjs && cap sync android",
+    "apk": "npm run sync:android && npm run gradle:debug",
+    "gradle:debug": "cd android && gradlew.bat assembleDebug"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  },
+  "private": "true"
+}

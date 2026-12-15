@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-TW" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>寡政</title>
+  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./editor.css">
+  <link rel="stylesheet" href="./matrix-rain.css">
+  <script type="module" src="./matrix-rain.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="app-bar notes-app-bar">
+    <button id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" title="顯示或隱藏筆記列表">&#9776;</button>
+    <nav class="main-navigation" aria-label="工作區"><button type="button" aria-current="page">筆記</button><button id="open-tasks" type="button">待辦</button><button id="open-ledger" type="button">記帳</button></nav>
+    <button id="today" type="button">今天</button>
+    <button id="journal-date-jump" type="button" title="跳轉到指定日期">跳轉到</button>
+    <button id="new-journal" type="button" title="開啟下一篇日誌">下一篇</button>
+    <button id="return-link" type="button" title="返回引用前" disabled>返回</button>
+    <button id="bookmarks-toggle" type="button">書籤</button>
+    <span class="spacer"></span>
+    <button id="settings" type="button">設置</button>
+  </header>
+  <nav id="bookmark-bar" aria-label="書籤" hidden></nav>
+  <div class="workspace">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-actions">
+        <button id="new-note" type="button">新建筆記</button>
+        <button id="trash" type="button">回收站</button>
+        <input id="library-search" type="search" placeholder="搜尋筆記" aria-label="搜尋筆記標題和正文">
+      </div>
+      <nav id="note-list" aria-label="日誌與筆記"></nav>
+    </aside>
+    <div id="sidebar-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="sidebar" aria-label="調整筆記側欄寬度"></div>
+    <main class="document">
+      <div id="toolbar" class="toolbar" role="toolbar" aria-label="編輯工具">
+        <button id="find-toggle" type="button" aria-controls="find-bar" aria-expanded="false">查找</button>
+        <button id="outline-toggle" type="button" aria-controls="outline-panel" aria-expanded="false">大綱</button>
+      </div>
+      <div id="route-status" class="route-status" role="status" hidden></div>
+      <div id="reference-suggestion" class="route-status" hidden></div>
+      <div id="find-bar" class="find-bar" hidden>
+        <input id="find-input" type="search" aria-label="在本篇查找" placeholder="在本篇查找">
+        <span id="find-count" role="status"></span>
+        <button id="find-prev" type="button" title="上一處">上一個</button>
+        <button id="find-next" type="button" title="下一處">下一個</button>
+        <button id="find-close" type="button">關閉</button>
+      </div>
+      <div id="scroll-pane" class="scroll-pane" tabindex="-1">
+        <div id="editor" class="editor-shell"></div>
+      </div>
+      <footer id="save-status" class="status" role="status"></footer>
+    </main>
+    <div id="extra-panes" hidden></div>
+    <aside id="outline-panel" class="outline-panel" hidden>
+      <div class="outline-head"><strong>大綱</strong><button id="outline-close" type="button">關閉</button></div>
+      <nav id="outline" aria-label="文檔大綱"></nav>
+    </aside>
+  </div>
+  <dialog id="settings-dialog">
+    <form method="dialog">
+      <h2>設置</h2>
+      <div class="settings-general">
+        <label>介面語言 <select id="ui-language" aria-label="介面語言">
+          <option value="zh-TW">繁體中文</option><option value="zh-CN">简体中文</option><option value="en">English</option>
+        </select></label>
+        <label>外觀模式 <select id="theme" aria-label="外觀模式">
+          <option value="dark">深色模式</option><option value="light">淺色模式</option><option value="matrix">Matrix</option>
+        </select></label>
+        <label>外觀字型 <select id="appearance-font"></select></label>
+        <label>自訂預設 <select id="appearance-preset"></select></label>
+        <label>預設名稱 <input id="appearance-preset-name" type="text" maxlength="60"></label>
+        <button id="appearance-preset-save" type="button">儲存外觀預設</button>
+        <output id="appearance-preset-status" role="status"></output>
+        <label>開機啟動 <select id="login-start" aria-label="開機啟動" disabled>
+          <option value="on">開啟</option><option value="off">關閉</option><option value="" hidden>此版本不可用</option>
+        </select></label>
+        <button id="settings-sync" type="button">裝置同步</button>
+      </div>
+      <fieldset id="matrix-colors" hidden>
+        <legend>Matrix 配色</legend>
+        <div class="settings-general">
+          <div class="theme-color"><label for="matrix-accent-hex">強調色</label><span><input id="matrix-accent" type="color" value="#1eff5a" aria-label="強調色"><input id="matrix-accent-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off"></span></div>
+          <div class="theme-color"><label for="matrix-bg-hex">背景色</label><span><input id="matrix-bg" type="color" value="#040805" aria-label="背景色"><input id="matrix-bg-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off"></span></div>
+          <div class="theme-color"><label for="matrix-fg-hex">文字色</label><span><input id="matrix-fg" type="color" value="#b8ffca" aria-label="文字色"><input id="matrix-fg-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off"></span></div>
+        </div>
+        <button id="matrix-reset" type="button">重設 Matrix 配色</button>
+      </fieldset>
+      <h2>列表縮進</h2>
+      <p>數字表示相對上一級多縮進幾個空格。也可以輸入 tab。未設置的層級沿用上一層的增量。</p>
+      <div id="indent-fields"></div>
+      <h2>標題字號</h2>
+      <div id="heading-fields"></div>
+      <p id="settings-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button value="cancel">取消</button>
+        <button id="settings-save" value="save">儲存</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="action-dialog"></dialog>
+  <dialog id="sync-dialog">
+    <form id="sync-form">
+      <h2>裝置同步</h2>
+      <p>用同一個 Supabase 帳號在兩端登入，再點「立即同步」。可同步筆記、引用、待辦、記帳和自訂外觀預設。附件檔案與目前選用的主題留在本機。</p>
+      <div class="sync-fields">
+        <label>專案 URL <input id="sync-project" type="url" placeholder="https://project.supabase.co" required></label>
+        <label>Publishable key <input id="sync-key" autocomplete="off" spellcheck="false" required></label>
+        <label>電子郵件 <input id="sync-email" type="email" autocomplete="username" required></label>
+        <label>密碼 <input id="sync-password" type="password" autocomplete="current-password" required></label>
+      </div>
+      <label><input id="sync-auto" type="checkbox"> 自動同步</label>
+      <p id="sync-status" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button id="sync-login" type="submit">登入</button>
+        <button id="sync-run" type="button" hidden>立即同步</button>
+        <button id="sync-logout" type="button" hidden>登出</button>
+        <button id="sync-close" type="button">關閉</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="sync-conflict-dialog">
+    <form method="dialog">
+      <h2>同步衝突</h2>
+      <p>以下項目在兩端均有修改。請選擇衝突項目要保留哪一端的內容。</p>
+      <pre id="sync-conflict-details"></pre>
+      <div class="dialog-actions">
+        <button value="">取消</button>
+        <button value="local">保留本機修改</button>
+        <button value="remote">保留雲端修改</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="first-language-dialog">
+    <form method="dialog">
+      <h2>選擇語言 / 选择语言 / Choose a language</h2>
+      <div class="dialog-actions">
+        <button value="zh-TW">繁體中文</button><button value="zh-CN">简体中文</button><button value="en">English</button>
+      </div>
+    </form>
+  </dialog>
+  <aside id="tutorial" aria-label="新手教程" hidden></aside>
+  <div id="reference-preview" class="reference-preview" hidden></div>
+  <section id="ledger-panel" hidden>
+    <header class="app-bar">
+      <nav class="main-navigation" aria-label="工作區"><button id="close-ledger" type="button">筆記</button><button id="ledger-tasks" type="button">待辦</button><button type="button" aria-current="page">記帳</button></nav>
+      <button id="ledger-new" type="button" title="新增記錄">新增</button>
+      <button id="ledger-transfer-new" type="button" title="錢包轉帳">轉帳</button>
+      <button id="ledger-manage-categories" type="button">分類</button>
+      <button id="ledger-manage-wallets" type="button">錢包</button>
+      <button id="ledger-manage-shortcuts" type="button">快捷記錄</button>
+      <button id="ledger-adjust" type="button" title="修正積蓄">調整</button>
+      <button id="ledger-export" type="button" aria-haspopup="dialog">匯出</button>
+      <span>總積蓄 <output id="ledger-balance"></output></span>
+      <span id="ledger-pinned-balances" class="ledger-fields" hidden></span>
+    </header>
+    <div class="app-bar">
+      <input id="ledger-search" type="search" aria-label="搜尋記帳項目" placeholder="搜尋記帳項目">
+      <div class="ledger-filter-date"><label for="ledger-from-text">起</label>
+        <input id="ledger-from-text" type="text" placeholder="YYYY-MM-DD" maxlength="10" aria-label="開始日期">
+        <input id="ledger-from" type="date" tabindex="-1" aria-hidden="true">
+        <button type="button" id="ledger-from-picker" aria-label="選擇開始日期">▦</button>
+      </div>
+      <div class="ledger-filter-date"><label for="ledger-to-text">止</label>
+        <input id="ledger-to-text" type="text" placeholder="YYYY-MM-DD" maxlength="10" aria-label="結束日期">
+        <input id="ledger-to" type="date" tabindex="-1" aria-hidden="true">
+        <button type="button" id="ledger-to-picker" aria-label="選擇結束日期">▦</button>
+      </div>
+      <select id="ledger-filter" aria-label="分類"></select>
+      <select id="ledger-wallet-filter" aria-label="錢包"></select>
+      <output id="ledger-wallet-balance"></output>
+      <select id="ledger-direction" aria-label="收支"><option value="">全部收支</option><option value="transfer">錢包轉帳</option><option value="income">收入</option><option value="expense">支出</option><option value="adjustment">積蓄調整</option></select>
+      <output id="ledger-totals"></output>
+    </div>
+    <div class="app-bar ledger-actions">
+      <div id="ledger-quick" class="ledger-fields"></div>
+      <span id="ledger-export-status" role="status"></span>
+      <button id="ledger-undo" type="button" hidden>撤銷刪除</button>
+    </div>
+    <div id="ledger-records"></div>
+  </section>
+  <dialog id="ledger-transfer-dialog">
+    <h2>錢包轉帳</h2>
+    <form id="ledger-transfer-form" class="ledger-fields">
+      <label>轉出錢包 <select name="wallet" required></select></label>
+      <label>轉入錢包 <select name="toWallet" required></select></label>
+      <label>金額（元） <input name="amount" type="number" min="0.01" step="0.01" max="999999999.99" required></label>
+      <label>日期（可補記） <input name="day" type="date" required></label>
+      <label>備註 <input name="title" maxlength="120"></label>
+      <button id="ledger-transfer-cancel" type="button">取消</button><button type="submit">儲存轉帳</button>
+    </form>
+  </dialog>
+  <dialog id="ledger-export-dialog" aria-labelledby="ledger-export-heading">
+    <h2 id="ledger-export-heading">匯出</h2>
+    <div class="ledger-fields">
+      <button id="ledger-export-all" type="button">匯出全部記錄（CSV）</button>
+      <button id="ledger-export-filtered" type="button">匯出篩選結果（CSV）</button>
+    </div>
+    <form method="dialog"><button>取消</button></form>
+  </dialog>
+  <dialog id="ledger-balance-dialog">
+      <h2>修正積蓄</h2>
+        <form id="ledger-balance-form" class="ledger-fields">
+          <label>錢包 <select name="wallet"></select></label>
+          <label>實際積蓄（元） <input name="amount" type="number" step="0.01" min="-999999999.99" max="999999999.99" enterkeyhint="done" autofocus required></label>
+          <button id="ledger-balance-cancel" type="button">取消</button>
+          <button type="submit">修正積蓄</button>
+        </form>
+  </dialog>
+  <dialog id="ledger-entry-dialog">
+        <h2 id="ledger-entry-heading">新增記錄</h2>
+        <form id="ledger-entry" class="ledger-fields">
+          <label>錢包 <select name="wallet"></select></label>
+          <label>收支 <select name="direction"><option value="expense">支出</option><option value="income">收入</option><option value="adjustment" hidden>積蓄調整</option></select></label>
+          <label>分類 <select name="category"></select></label>
+          <label>項目 <input name="title" enterkeyhint="done" required maxlength="120"></label>
+          <label>金額（元） <input name="amount" type="number" min="0.01" step="0.01" max="999999999.99" enterkeyhint="done" required></label>
+          <label>記帳期間 <select name="period"><option value="day">單日</option><option value="week">每週</option><option value="month">每月</option><option value="range">指定日期段</option></select></label>
+          <label id="ledger-date-label"><span>日期（可補記）</span> <input name="day" type="date" required></label>
+          <label id="ledger-month-label" hidden>月份 <input name="month" type="month" disabled required></label>
+          <label id="ledger-end-label" hidden>迄日 <input name="end" type="date" disabled required></label>
+          <button id="ledger-entry-cancel" type="button">取消</button>
+          <button type="submit">儲存記錄</button>
+        </form>
+        <p id="ledger-entry-status" role="status"></p>
+  </dialog>
+  <dialog id="ledger-shortcuts-dialog">
+      <section class="ledger-card">
+        <h2>快捷記錄</h2>
+        <div id="ledger-shortcuts" class="ledger-fields"></div>
+        <form id="ledger-shortcut-form" class="ledger-fields">
+          <label>錢包 <select name="wallet"></select></label>
+          <label>收支 <select name="direction"><option value="expense">支出</option><option value="income">收入</option></select></label>
+          <label>分類 <select name="category"></select></label>
+          <label>記帳期間 <select name="period"><option value="day">當天</option><option value="week">當週</option><option value="month">當月</option></select></label>
+          <label>項目 <input name="title" maxlength="120" required></label>
+          <label>金額（元） <input name="amount" type="number" min="0.01" step="0.01" max="999999999.99" required></label>
+          <button id="ledger-shortcut-save" type="submit">新增快捷記錄</button>
+          <button id="ledger-shortcut-cancel" type="button" hidden>取消編輯</button>
+          <button id="ledger-shortcut-delete" type="button" hidden>刪除</button>
+        </form>
+      </section>
+    <form method="dialog" class="dialog-actions"><button>關閉</button></form>
+  </dialog>
+  <dialog id="ledger-wallets-dialog">
+    <h2>錢包</h2>
+    <form id="ledger-wallet-form" class="ledger-fields">
+      <label>錢包名稱 <input name="title" maxlength="60" required></label>
+      <button id="ledger-wallet-save" type="submit">新增錢包</button>
+      <button id="ledger-wallet-cancel" type="button" hidden>取消編輯</button>
+    </form>
+    <div id="ledger-wallets" class="ledger-fields"></div>
+    <form method="dialog"><button>關閉</button></form>
+  </dialog>
+  <dialog id="ledger-wallet-delete-dialog">
+    <h2>刪除錢包</h2>
+    <p id="ledger-wallet-delete-summary"></p>
+    <form id="ledger-wallet-delete-form" class="ledger-fields">
+      <label id="ledger-wallet-delete-destination">餘額轉入 <select name="destination" required></select></label>
+      <p id="ledger-wallet-delete-error" role="status"></p>
+      <button id="ledger-wallet-delete-cancel" type="button">取消</button>
+      <button type="submit">刪除錢包</button>
+    </form>
+  </dialog>
+  <dialog id="ledger-categories-dialog">
+      <section class="ledger-card">
+        <h2>分類</h2>
+        <form id="ledger-category-form" class="ledger-fields">
+          <label>分類名稱 <input name="title" maxlength="60" required></label>
+          <button id="ledger-category-save" type="submit">新增分類</button>
+          <button id="ledger-category-cancel" type="button" hidden>取消編輯</button>
+        </form>
+        <div id="ledger-categories" class="ledger-fields"></div>
+      </section>
+    <form method="dialog" class="dialog-actions"><button>關閉</button></form>
+  </dialog>
+  <section id="task-panel" hidden>
+    <header class="app-bar">
+      <button class="navigation-spacer" aria-hidden="true" tabindex="-1" disabled>&#9776;</button>
+      <nav class="main-navigation" aria-label="工作區"><button id="close-tasks" type="button">筆記</button><button type="button" aria-current="page">待辦</button><button id="tasks-ledger" type="button">記帳</button></nav>
+      <button id="new-task">新建任務</button><button id="daily-task">每日任務</button>
+      <button id="task-prev" aria-label="上一段日期">&#8249;</button><button id="task-today">今天</button><button id="task-next" aria-label="下一段日期">&#8250;</button>
+      <input id="task-date" type="date" aria-label="待辦日期">
+      <select id="task-mode" aria-label="日期視圖"><option value="day">當日</option><option value="week">每周</option><option value="ten" selected>未來日期</option><option value="month">每月</option><option value="scheduled">有待辦日期</option></select>
+      <button id="task-auto-sort" type="button">自動排序</button>
+      <button id="task-budget-batch" type="button" hidden>批次設定可用時長</button>
+      <button id="new-routine" type="button">新增日課</button>
+      <button id="task-dated-history" type="button">任務歷史</button>
+      <button id="task-routine-archive" type="button">日課歸檔</button>
+      <button id="new-task-category" type="button">新增分類</button>
+    </header>
+    <div class="app-bar">
+      <input id="task-search" type="search" placeholder="搜尋當前及過往任務" aria-label="搜尋待辦">
+      <label>起 <input id="task-from" type="date" aria-label="搜尋開始日期"></label>
+      <label>止 <input id="task-to" type="date" aria-label="搜尋結束日期"></label>
+      <select id="task-status-filter" aria-label="完成狀態"><option value="">全部狀態</option><option value="done">已完成</option><option value="open">未完成</option></select>
+      <output id="task-remaining"></output>
+    </div>
+    <div id="task-view"></div>
+  </section>
+  <dialog id="task-lane-delete-dialog">
+    <form method="dialog">
+      <h2>刪除欄位</h2>
+      <p id="task-lane-delete-details"></p>
+      <label id="task-lane-target-label">移動任務到 <select id="task-lane-target"></select></label>
+      <div class="dialog-actions"><button id="task-lane-cancel" type="button">取消</button><button id="task-lane-delete">刪除欄位</button></div>
+    </form>
+  </dialog>
+  <dialog id="task-category-dialog">
+    <form method="dialog">
+      <h2 id="task-category-heading">新增分類</h2>
+      <label>輸入分類名稱 <input id="task-category-name" maxlength="80" required></label>
+      <div class="dialog-actions"><button id="task-category-cancel" type="button">取消</button><button id="task-category-save">儲存</button></div>
+    </form>
+  </dialog>
+  <dialog id="task-dialog">
+    <form method="dialog">
+      <h2>任務</h2>
+      <label>名稱 <input id="task-name" maxlength="150" required></label>
+      <label>描述 <textarea id="task-description" rows="3"></textarea></label>
+      <label>預期時長（分鐘） <input id="task-minutes" type="number" min="0" max="100000" step="1" placeholder="可留空"></label>
+      <div class="task-presets" role="group" aria-label="預期時長快速選擇">
+        <button type="button" data-task-minutes="120">120 分鐘</button>
+        <button type="button" data-task-minutes="60">60 分鐘</button>
+        <button type="button" data-task-minutes="30">30 分鐘</button>
+        <button type="button" data-task-minutes="15">15 分鐘</button>
+      </div>
+      <label>類型 <select id="task-kind"><option value="once">一次性或不限時間</option><option value="daily">每日持續</option><option value="period">短期持續</option><option value="routine">日課</option></select></label>
+      <label>任務分類 <select id="task-category"></select></label>
+      <label>日期或開始日期 <input id="task-start" type="date"></label>
+      <label id="task-end-label">結束日期 <input id="task-end" type="date"></label>
+      <p id="task-original-date"></p>
+      <div class="dialog-actions"><button id="task-delete" type="button" hidden>刪除任務</button><button id="stop-repeat" type="button">停止之后的重複</button><button formnovalidate>取消</button><button id="task-save">儲存</button></div>
+    </form>
+  </dialog>
+  <dialog id="task-budget-dialog">
+    <form method="dialog">
+      <h2>每日可用時長</h2>
+      <p id="task-budget-date"></p>
+      <label>可用時長（分鐘） <input id="task-budget-minutes" type="number" min="0" max="1440" step="1" placeholder="留空表示未設置"></label>
+      <div class="dialog-actions"><button formnovalidate>取消</button><button id="task-budget-save">儲存</button></div>
+    </form>
+  </dialog>
+  <dialog id="task-budget-batch-dialog">
+    <form method="dialog">
+      <h2>批次設定可用時長</h2>
+      <div class="dialog-actions">
+        <button id="task-budget-month-prev" type="button" aria-label="上一個月">‹</button>
+        <output id="task-budget-month"></output>
+        <button id="task-budget-month-next" type="button" aria-label="下一個月">›</button>
+      </div>
+      <div id="task-budget-calendar" class="task-budget-calendar"></div>
+      <p id="task-budget-selection" role="status"></p>
+      <label>可用時長（分鐘） <input id="task-budget-batch-minutes" type="number" min="0" max="1440" step="1" required></label>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>取消</button><button id="task-budget-batch-save" value="save">儲存</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="time-dialog">
+    <form method="dialog">
+      <h2>條目寫作時間</h2>
+      <label for="written-time">本地時間</label>
+      <input id="written-time" type="datetime-local" required>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>取消</button>
+        <button value="save">儲存</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

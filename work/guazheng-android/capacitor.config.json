@@ -1,0 +1,8 @@
+{
+  "appId": "local.guazheng.notes",
+  "appName": "寡政",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

@@ -1,7 +1,7 @@
 {
   "name": "siji",
   "productName": "Oligarchy",
-  "version": "1.0.44",
+  "version": "1.0.45",
   "private": true,
   "description": "離線日誌與筆記",
   "main": "main.cjs",

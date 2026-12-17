@@ -301,7 +301,11 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     heading.classList.add('task-lane-handle');
     heading.title = tr('拖曳調整欄位順序');
     section.dataset.boardLane = lane.id;
-    if (!lane.fixed) section.querySelector('.task-column-actions').append(button('刪除欄位', () => removeLane(lane)));
+    if (!lane.fixed) {
+      const remove=button('刪除欄位', () => removeLane(lane));
+      remove.className='lane-remove';
+      section.querySelector('.task-column-actions').append(remove);
+    }
     heading.ondragstart = (event) => {
       draggedLane = lane.id;
       event.dataTransfer.effectAllowed = 'move';
@@ -332,6 +336,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
       save();
       render();
     });
+    arrangeActions(section);
     return section;
   }
   function renderRemaining(today) {
@@ -616,6 +621,52 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     row.ondragend = endDrag;
     return row;
   }
+  function arrangeActions(section) {
+    if (document.documentElement.dataset.layout==='classic') return;
+    const heading=section.querySelector('h3');
+    const group=section.querySelector('.task-column-actions');
+    const primary=section.querySelector('.column-add');
+    const secondary=group ? [...group.children].filter(b=>b!==primary) :
+      [...section.querySelectorAll(':scope > button:not(.column-add)')];
+    if (!primary || !secondary.length) return;
+    const more=el('button','⋯');
+    more.type='button';
+    more.title=say('欄位選項','栏目选项','Column options');
+    more.className='column-options';
+    more.setAttribute('aria-label',more.title+' · '+heading.textContent);
+    const options=el('div','','column-actions-menu');
+    options.popover='auto';
+    options.setAttribute('role','group');
+    options.setAttribute('aria-label',more.getAttribute('aria-label'));
+    more.popoverTargetElement=options;
+    options.append(...secondary);
+    options.addEventListener('click',e=>{
+      if (e.target.closest('button') && options.matches(':popover-open')) options.hidePopover();
+    },true);
+    const position=()=>{
+      if (!options.matches(':popover-open'))return;
+      const rect=more.getBoundingClientRect();
+      const width=options.offsetWidth,height=options.offsetHeight;
+      options.style.left=Math.max(6,Math.min(innerWidth-width-6,rect.right-width))+'px';
+      options.style.top=Math.max(6,rect.bottom+height+8<=innerHeight?rect.bottom+4:rect.top-height-4)+'px';
+    };
+    options.addEventListener('toggle',()=>{
+      more.setAttribute('aria-expanded',String(options.matches(':popover-open')));
+      position();
+    });
+    const top=el('div','','column-heading');
+    heading.before(top);
+    top.append(heading,more,options);
+    const quick=section.querySelector('.quick-task');
+    if (quick) {
+      const row=el('div','','column-inputs');
+      primary.before(row);
+      row.append(primary,quick);
+    }
+  }
+  const dismissOptions=()=>view.querySelector('.column-actions-menu:popover-open')?.hidePopover();
+  view.addEventListener('scroll',dismissOptions,{passive:true});
+  window.addEventListener('resize',dismissOptions);
   function column(label, date, entries, allowDrop = true, lane = 'immediate', categoryId, visibleEntries = entries) {
     const section = document.createElement('section');
     section.className = 'task-day';
@@ -626,6 +677,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     section.append(heading);
     const summary = document.createElement('p');
     summary.className = 'task-time-summary';
+    if (!entries.length && !Number.isInteger(getState().taskBudgets?.[date])) summary.classList.add('empty-count');
     const total = entries.reduce((sum, { task }) => sum + (task.minutes ?? 0), 0);
     const budget = date ? getState().taskBudgets?.[date] : undefined;
     const count = locale === 'en' && entries.length === 1 ? '1 task' : tr('計數：任務', { n:entries.length });
@@ -662,6 +714,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
         selectedDate = lane === 'routine' ? dateAt() : date;
         showTask(undefined, undefined, date ? {} : { lane, categoryId, type: lane === 'routine' ? 'routine' : 'once' });
       });
+      add.className='column-add';
       if (date) section.append(add);
       else {
         const actions = document.createElement('div');
@@ -679,6 +732,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     for (const { task, entry } of sorted) cards.append(card(task, entry, label));
     section.append(cards);
     if (allowDrop && date && !history) section.append(inlineTask(date));
+    if (date) arrangeActions(section);
     if (allowDrop) {
       const acceptsDrop = () => dragged && (lane === 'routine' ?
         dragged.task.type === 'routine' && section.contains(dragged.row) : dragged.task.type !== 'routine');
@@ -953,6 +1007,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
       if(compact && mode!=='day' && !quickDrafts.has(day) && !dayEntries.some(({task})=>!task.categoryId && task.type!=='routine'))continue;
       const section = column(dateLabel(day) + (day === today ? ' · ' + tr('今天') : ''), day, dayEntries,
         true, 'immediate', undefined, dayEntries.filter(({ task }) => !task.categoryId && task.type !== 'routine'));
+      if(day===today)section.classList.add('today-column');
       view.append(section);
     }
     if (mode === 'scheduled' && pool.some((task) => task.type !== 'once' && task.type !== 'routine' && !task.end)) {

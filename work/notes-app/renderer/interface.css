@@ -1,0 +1,175 @@
+/* Layout and palette are independent. Keep Classic on the original rules. */
+.layout-picker {
+  border:0;padding:0;margin:0 0 15px;min-width:0;
+}
+.layout-picker legend {font-weight:600;margin-bottom:7px;padding:0}
+.layout-options {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+}
+.layout-options label {
+  position:relative;text-align:center;cursor:pointer;min-width:0;
+  background:var(--bg);border-radius:9px;padding:7px 3px;
+  border:1px solid var(--border);font-size:.9em;overflow-wrap:anywhere;
+}
+.layout-options label:has(:checked) {border-color:var(--accent);color:var(--accent)}
+.layout-options label:has(:focus-visible) {outline:2px solid var(--accent);outline-offset:2px}
+.layout-options input {position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.layout-options label:hover {background:var(--hover)}
+.layout-sample {display:grid;grid-template-columns:1fr 1fr;gap:4px;height:38px;margin-bottom:4px}
+.layout-sample div {
+  display:flex;flex-direction:column;gap:4px;padding:6px 3px;
+  border-radius:4px;border:1px solid transparent;
+}
+.layout-sample i {height:2px;width:80%;background:var(--muted);border-radius:2px}
+.layout-sample i:first-child {width:60%;background:var(--fg);margin-bottom:2px}
+.layout-sample i:last-child {width:43%;background:var(--accent)}
+[data-choice=classic] .layout-sample div {background:var(--surface);border-color:var(--border)}
+[data-choice=standard] .layout-sample div {border-color:color-mix(in srgb,var(--fg) 19%,transparent)}
+[data-choice=airy] .layout-sample div:first-child {border-color:color-mix(in srgb,var(--accent) 65%,transparent);background:color-mix(in srgb,var(--accent) 5%,transparent)}
+[data-choice=minimal] .layout-sample div {border-radius:0;border-top-color:var(--border)}
+.layout-caption {font-size:.89em;color:var(--muted);line-height:1.5;margin-top:8px}
+.layout-add-label {display:flex;align-items:center;gap:6px;margin-top:6px;font-size:.94em}
+.layout-add-label input {accent-color:var(--accent)}
+#welcome {max-height:90dvh;overflow:auto}
+#welcome .layout-picker {margin:14px 0}
+#welcome .layout-picker legend {font-size:.94em}
+#welcome .layout-options {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:390px) {
+  #welcome .layout-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #welcome .layout-options label {display:flex;align-items:center;gap:6px;justify-content:center}
+  #welcome .layout-sample {width:42px;height:32px;gap:2px;margin:0}
+}
+
+/* Native keyboard and accessible checkbox behavior, with a black empty square. */
+@media (forced-colors:none) {
+  :is(#task-view,#overdue-manager) input[type=checkbox] {
+    appearance:none;display:inline-grid;place-content:center;
+    width:1em;height:1em;min-width:13px;min-height:13px;flex:none;
+    padding:0;background-color:#000;border:1px solid color-mix(in srgb,var(--muted) 85%,#000);
+    border-radius:3px;cursor:pointer;
+  }
+  :is(#task-view,#overdue-manager) input[type=checkbox]:checked {
+    border-color:var(--accent);background:var(--accent);
+  }
+  :is(#task-view,#overdue-manager) input[type=checkbox]:checked::before {
+    content:"";display:block;width:.54em;height:.28em;
+    border:solid var(--bg);border-width:0 0 2px 2px;transform:translateY(-.08em) rotate(-45deg);
+  }
+  :is(#task-view,#overdue-manager) input[type=checkbox]:enabled:hover {border-color:var(--accent)}
+  :is(#task-view,#overdue-manager) input[type=checkbox]:disabled {cursor:default}
+}
+
+:root[data-layout]:not([data-layout=classic]) {
+  --lane-edge:color-mix(in srgb,var(--fg) 13%,transparent);
+  --lane-active:color-mix(in srgb,var(--accent) 30%,transparent);
+  --lane-hover:color-mix(in srgb,var(--accent) 8%,transparent);
+}
+:root[data-layout]:not([data-layout=classic]) :is(#task-view,#ledger-records) {
+  background:transparent;align-items:start;
+}
+:root:is([data-layout=airy],[data-layout=standard],[data-layout=minimal]) :is(#task-view,#ledger-records) .task-day {
+  background:transparent;border-color:var(--lane-edge);border-radius:10px;
+  box-shadow:none;min-height:auto;transition:background-color 130ms,border-color 130ms,box-shadow 130ms;
+}
+:root:is([data-layout=airy],[data-layout=minimal]) :is(#task-view,#ledger-records) .task-day {
+  border-color:transparent;
+}
+:root[data-layout=airy] :is(#task-view,#ledger-records) .task-day {
+  box-shadow:0 6px 18px #0000000a;
+}
+:root:is([data-layout=airy],[data-layout=standard]) :is(#task-view,#ledger-records) .task-day:is(:hover,:focus-within,:has(:popover-open)) {
+  border-color:var(--lane-active);background:color-mix(in srgb,var(--bg) 50%,transparent);
+  box-shadow:0 7px 22px #0001;
+}
+:root[data-layout=minimal] :is(#task-view,#ledger-records) .task-day {
+  border-radius:0;background:linear-gradient(90deg,var(--lane-edge),transparent 90%) top left/100% 1px no-repeat;
+}
+:root[data-layout=minimal] :is(#task-view,#ledger-records) .task-day:is(:hover,:focus-within) {
+  background-image:linear-gradient(90deg,var(--accent),transparent 80%);
+}
+:root[data-layout]:not([data-layout=classic]) #task-view .task-day:is(.task-lane-target,.task-drop-target) {
+  border-color:var(--accent);background:var(--lane-hover);
+}
+:root[data-layout]:not([data-layout=classic]) :is(#task-view,#ledger-records) .task-day :is(.task-card,.ledger-record) {
+  border-top-color:transparent;
+}
+:root[data-layout]:not([data-layout=classic]) :is(#task-view,#ledger-records) .task-day :is(.column-add,.column-options,.task-card button,.entry-details,.quick-task,.task-duration),
+:root[data-layout]:not([data-layout=classic]) #ledger-quick button {
+  border-color:transparent;background:transparent;box-shadow:none;
+}
+:root[data-layout=standard] #task-view .task-day .column-add {background:var(--lane-hover)}
+:root[data-layout]:not([data-layout=classic]) #task-view .task-day .task-time-summary {margin:2px 0 6px}
+:root[data-layout]:not([data-layout=classic]) #task-view .empty-count {display:none}
+:root[data-layout]:not([data-layout=classic]) #task-view .task-day .task-card-list {margin-top:3px}
+:root[data-layout]:not([data-layout=classic]) #task-view .column-add {
+  color:var(--fg);padding:3px 5px;margin-inline-start:-5px;white-space:nowrap;flex:none;
+}
+.column-inputs,.column-heading {display:flex;align-items:center;gap:5px}
+.column-heading {justify-content:space-between;margin-bottom:5px}
+#task-view .task-day .column-heading h3 {margin:0;min-width:0;overflow-wrap:anywhere;flex:1}
+#task-view .task-day .column-heading .column-options {
+  padding:2px 5px;line-height:1.3;flex:none;min-width:26px;color:var(--muted);font-size:1.1em;
+}
+#task-view .task-day .column-inputs .quick-task {
+  flex:1;min-width:0;margin:0;font-size:.91em;padding:3px 4px;text-overflow:ellipsis;
+}
+#task-view .task-day .column-inputs .quick-task:focus {
+  background:var(--bg);border-color:var(--lane-active);opacity:1;
+}
+:root:is([data-layout=airy],[data-layout=minimal]) #task-view .today-column h3 {color:var(--accent)}
+@container (max-width:286px) {
+  .layout-picker .layout-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#options-appearance {container-type:inline-size}
+:root[data-layout]:not([data-layout=classic]) :is(#task-view,#ledger-records) .task-day button:enabled:is(:hover,:focus-visible,[aria-expanded=true]),
+:root[data-layout]:not([data-layout=classic]) #ledger-quick button:is(:hover,:focus-visible) {
+  background:var(--lane-hover);border-color:transparent;color:var(--accent);
+}
+.column-actions-menu {
+  position:fixed;inset:auto;margin:0;max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);
+  color:var(--fg);background:var(--panel);border:1px solid var(--border);
+  border-radius:9px;box-shadow:0 8px 24px #0004;padding:5px;overflow:auto;
+}
+#task-view .column-actions-menu button {display:block;width:100%;text-align:start;border:0;background:transparent;padding:7px 12px}
+#task-view .task-day .column-actions-menu .lane-remove {color:var(--danger)}
+
+/* Match the editor toolbar, leaving the tree and sidebar resize strip intact. */
+:root:is([data-layout=airy],[data-layout=minimal]) :is(#sidebar,#outline-panel) {
+  background:transparent;border-color:transparent;
+}
+:root:is([data-layout=airy],[data-layout=minimal]) #sidebar :is(button,input),
+:root:is([data-layout=airy],[data-layout=minimal]) #outline-panel button {
+  background:transparent;border-color:transparent;box-shadow:none;
+}
+:root:is([data-layout=airy],[data-layout=minimal]) #sidebar .sidebar-actions {gap:2px;padding-block:8px}
+:root:is([data-layout=airy],[data-layout=minimal]) #sidebar .sidebar-actions button {text-align:start}
+:root:is([data-layout=airy],[data-layout=minimal]) #sidebar #library-search::placeholder {color:var(--muted)}
+:root:is([data-layout=airy],[data-layout=minimal]) #sidebar #library-search:focus {border-color:var(--lane-active)}
+:root:is([data-layout=airy],[data-layout=minimal]) #sidebar #note-list button[aria-current=page],
+:root:is([data-layout=airy],[data-layout=minimal]) #outline-panel button[aria-current=location] {
+  color:var(--accent);border-inline-start:2px solid var(--accent);border-radius:0;
+}
+:root:is([data-layout=airy],[data-layout=minimal]) :is(#sidebar,#outline-panel) :is(button,summary):is(:hover,:focus-visible) {
+  background:var(--lane-hover);color:var(--accent);
+}
+:root[data-layout=airy] #sidebar:is(:hover,:focus-within) {border-color:var(--lane-edge)}
+@media (max-width:710px) {
+  :root:is([data-layout=airy],[data-layout=minimal]) :is(#sidebar,#outline-panel) {
+    background:var(--bg);border-color:var(--lane-edge);
+  }
+}
+@media (hover:hover) and (pointer:fine) {
+  :root[data-layout]:not([data-layout=classic]) #task-view .task-day:not(:hover,:focus-within) .quick-task:placeholder-shown,
+  :root.contextual-add:not([data-layout=classic]) #task-view .task-day:not(:hover,:focus-within) .column-add,
+  :root:is([data-layout=airy],[data-layout=minimal]) #sidebar:not(:hover,:focus-within) .library-drag-handle {
+    opacity:0;
+  }
+  :root:is([data-layout=airy],[data-layout=minimal]) #task-view .task-card:not(:hover,:focus-within) .task-quick-trigger {opacity:.5}
+}
+@media (pointer:coarse) {
+  #task-view .column-heading .column-options,#task-view .column-inputs :is(button,input),
+  #task-view .column-actions-menu button {min-height:40px}
+}
+@media (prefers-reduced-motion:reduce) {
+  :root[data-layout] :is(#task-view,#ledger-records) .task-day {transition:none}
+}

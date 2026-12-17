@@ -118,6 +118,8 @@ export function validateSnapshot(data) {
       !object(preset) || typeof preset.id !== 'string' || !preset.id ||
       typeof preset.name !== 'string' || !preset.name.trim() || preset.name.length > 60 ||
       !['dark', 'light', 'matrix'].includes(preset.mode) || typeof preset.font !== 'string' ||
+      (preset.layout !== undefined && (!object(preset.layout) ||
+        !['classic','standard','airy','minimal'].includes(preset.layout.style) || typeof preset.layout.showAdd !== 'boolean')) ||
       !object(preset.colors) || Object.entries(preset.colors).some(([key, color]) =>
         !['accent', 'bg', 'fg'].includes(key) || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))) ||
       new Set(presets.map(preset => preset.id)).size !== presets.length) {

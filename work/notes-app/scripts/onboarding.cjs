@@ -51,7 +51,7 @@ async function run() {
     await click('#settings');
     await click('#options-tab-about');
     await click('#settings-about');
-    await p.waitForFunction(()=>document.querySelector('#about-version')?.textContent.includes('1.0.44'));
+    await p.waitForFunction(()=>document.querySelector('#about-version')?.textContent.includes('1.0.45'));
     await p.keyboard.press('Escape');
     for(const locale of ['zh-CN','zh-TW','en']){
       if (!await p.locator('#settings-dialog').isVisible()) await click('#settings');

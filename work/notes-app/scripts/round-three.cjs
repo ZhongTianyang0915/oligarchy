@@ -37,7 +37,7 @@ async function check(){
    await wait('.type-preview');
    await click('#options-tab-about');
    await click('#issue-report');
-   assert.match(await p.inputValue('#issue-info textarea'),/Windows.*1\.0\.44/);
+   assert.match(await p.inputValue('#issue-info textarea'),/Windows.*1\.0\.45/);
    await key('Escape');await key('Escape');
    const field=p.locator('#editor .editor-content').last();
    await field.click();

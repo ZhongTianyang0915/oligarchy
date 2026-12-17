@@ -4,6 +4,7 @@ import { blockText, createBlock, createEditor } from './editor.js';
 import { linkedRoot, locations, moveGroupForChangedAlias, placeGroup, routeFor, subtree, synchronize } from './relations.js';
 import { captureGroup, downloadDocument, insertGroup, usedAssets } from './archive.js';
 import { installTools, recoverOnStartup } from './tools.js';
+import { applyLayout, layoutOptions, mountLayouts, previewLayout } from './interface.js';
 import { mountTasks } from './tasks.js';
 import { mountLedger } from './ledger.js';
 import { applySnapshot, sameSnapshot, snapshot, unpackSyncData } from './sync.js';
@@ -1920,6 +1921,8 @@ function installState(next) {
   pruneKeywords();
   state.settings.indents ??= defaultIndents;
   state.settings.theme ??= 'dark';
+  if (demo) state.settings.layout = previewLayout();
+  applyLayout(state.settings.layout);
   state.history ??= {};
   state.bookmarks ??= [];
   let note = liveNotes().find((item) => item.id === state.activeNoteId) ?? liveNotes()[0];
@@ -2234,6 +2237,10 @@ function bindEvents() {
     state.settings.appearancePresetId = event.target.value;
     const preset = activeAppearancePreset();
     if (preset) state.settings.theme = preset.mode;
+    if (preset?.layout) {
+      state.settings.layout = layoutOptions(preset.layout);
+      applyLayout(state.settings.layout);
+    }
     setTheme(state.settings.theme);
     renderAppearancePresets();
     $('appearance-preset-status').textContent = '';
@@ -2254,6 +2261,7 @@ function bindEvents() {
       return;
     }
     const next = { id: active?.name === name ? active.id : crypto.randomUUID(), name,
+      layout: layoutOptions(state.settings.layout),
       mode: state.settings.theme, font: appearanceFont() ?? '', colors: { ...matrixColors() } };
     state.settings.appearancePresets = [...presets.filter(item => item.id !== next.id), next];
     state.settings.appearancePresetId = next.id;
@@ -2422,6 +2430,11 @@ try {
       showEntry(item) { show('notes'); ledger.inspect(item); }
     });
     installTools({api,editor,active:selectedBlock,links:backlinks,go:jumpTo});
+    mountLayouts(()=>state.settings.layout,layout=>{
+      state.settings.layout=layout;
+      applyLayout(layout);
+      scheduleSave();
+    });
   }
 } catch (error) {
   state = null;

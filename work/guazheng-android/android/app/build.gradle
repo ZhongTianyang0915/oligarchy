@@ -7,8 +7,8 @@ android {
         applicationId "local.guazheng.notes"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 21
-        versionName "0.2.18"
+        versionCode 27
+        versionName "0.2.22"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -18,6 +18,9 @@ android {
     }
     buildTypes {
         release {
+            // Install alongside the older debug-signed APK for backup and migration.
+            applicationIdSuffix ".stable"
+            debuggable false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -31,8 +34,8 @@ android {
         }
         pico {
             dimension "screen"
-            versionCode 22
-            versionName "0.2.19-pico"
+            versionCode 28
+            versionName "0.2.22-pico"
             buildConfigField "boolean", "TOUCH_SAFE", "false"
         }
         touchSafe {

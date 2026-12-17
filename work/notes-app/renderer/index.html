@@ -7,6 +7,10 @@
   <title>寡政</title>
   <link rel="stylesheet" href="./app.css">
   <link rel="stylesheet" href="./editor.css">
+  <link rel="stylesheet" href="./welcome.css">
+  <link rel="stylesheet" href="./navigation.css">
+  <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./tools.css">
   <link rel="stylesheet" href="./matrix-rain.css">
   <script type="module" src="./matrix-rain.js"></script>
   <script type="module" src="./app.js"></script>
@@ -51,7 +55,7 @@
       <div id="scroll-pane" class="scroll-pane" tabindex="-1">
         <div id="editor" class="editor-shell"></div>
       </div>
-      <footer id="save-status" class="status" role="status"></footer>
+      <div class="readout"><footer id="save-status" class="status" role="status"></footer><button id="sync-state" type="button" hidden></button></div>
     </main>
     <div id="extra-panes" hidden></div>
     <aside id="outline-panel" class="outline-panel" hidden>
@@ -77,6 +81,7 @@
         <label>開機啟動 <select id="login-start" aria-label="開機啟動" disabled>
           <option value="on">開啟</option><option value="off">關閉</option><option value="" hidden>此版本不可用</option>
         </select></label>
+        <button id="settings-about" type="button">關於寡政</button>
         <button id="settings-sync" type="button">裝置同步</button>
       </div>
       <fieldset id="matrix-colors" hidden>
@@ -125,7 +130,7 @@
     <form method="dialog">
       <h2>同步衝突</h2>
       <p>以下項目在兩端均有修改。請選擇衝突項目要保留哪一端的內容。</p>
-      <pre id="sync-conflict-details"></pre>
+      <div id="sync-conflict-details"></div>
       <div class="dialog-actions">
         <button value="">取消</button>
         <button value="local">保留本機修改</button>
@@ -138,6 +143,27 @@
       <h2>選擇語言 / 选择语言 / Choose a language</h2>
       <div class="dialog-actions">
         <button value="zh-TW">繁體中文</button><button value="zh-CN">简体中文</button><button value="en">English</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="welcome" class="intro" aria-labelledby="welcome-title">
+    <img src="./app-icon.png" alt="" width="44" height="44">
+    <h2 id="welcome-title"></h2><p></p>
+    <button id="welcome-start"></button>
+    <button id="welcome-demo"></button>
+    <button id="welcome-guide"></button>
+  </dialog>
+  <dialog id="about" class="intro" aria-labelledby="about-title">
+    <form method="dialog">
+      <img src="./app-icon.png" alt="" width="48" height="48">
+      <h2 id="about-title">Oligarchy · 寡政</h2>
+      <strong id="about-version"></strong>
+      <p id="about-author"></p>
+      <p id="about-license"></p>
+      <div class="dialog-actions">
+        <button id="about-repo" type="button">GitHub</button>
+        <button id="about-release" type="button">版本與更新記錄</button>
+        <button>關閉</button>
       </div>
     </form>
   </dialog>

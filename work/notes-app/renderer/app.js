@@ -1,12 +1,14 @@
+import { mountWorkspace, markdown, reviewImport } from './workspace.js';
 import { mountSectionZoom } from './section-zoom.js';
 import { blockText, createBlock, createEditor } from './editor.js';
 import { linkedRoot, locations, moveGroupForChangedAlias, placeGroup, routeFor, subtree, synchronize } from './relations.js';
 import { captureGroup, downloadDocument, insertGroup, usedAssets } from './archive.js';
+import { installTools, recoverOnStartup } from './tools.js';
 import { mountTasks } from './tasks.js';
 import { mountLedger } from './ledger.js';
 import { applySnapshot, sameSnapshot, snapshot, unpackSyncData } from './sync.js';
 import { mountSync } from './sync-ui.js';
-import { installMatrix } from './matrix.js';
+import { demo, demoAPI, experience, mode, offline, preferences, sample, say } from './experience.js';
 import { locale, tr, translateMarkup } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +18,7 @@ const localSearch = $('find-input');
 const librarySearch = $('library-search');
 const settingsDialog = $('settings-dialog');
 const timeDialog = $('time-dialog');
-const api = window.notesAPI;
+const api = demo ? demoAPI(window.notesAPI) : window.notesAPI;
 const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
 const textIndex = new WeakMap();
 const defaultIndents = [4];
@@ -67,7 +69,7 @@ function createNote(type, date = localDate()) {
   const note = {
     id: crypto.randomUUID(),
     type,
-    title: type === 'journal' ? date + tr(' 起的日誌') : tr('未命名筆記'),
+    title: type === 'journal' ? date + say(' 起的日誌',' 起的日记',' · Journal') : tr('未命名筆記'),
     blocks: type === 'journal' ? [createBlock('date', { date, html: dateLabel(date) }), createBlock()] : [createBlock()],
     folded: [],
     position: null
@@ -96,7 +98,7 @@ function text(block) {
 }
 
 function status(message, error = false) {
-  $('save-status').textContent = tr(message);
+  $('save-status').textContent = demo && !error ? say('示範資料僅供練習','演示数据仅供练习','Practice workspace') : tr(message);
   $('save-status').dataset.error = String(error);
 }
 
@@ -105,14 +107,15 @@ async function saveNow() {
   pruneKeywords();
   const revision = editRevision;
   try {
-    await api.save(state);
+    const result = await api.save(state);
+    if (result?.backupWarning) { status('本機已儲存，但自動備份失敗。',true);return true; }
     if (revision === editRevision) {
       status('已儲存到本機');
       deviceSync.saved(() => !state.syncCheckpoint || !sameSnapshot(snapshot(state), state.syncCheckpoint.data));
     }
     return true;
   } catch (error) {
-    status('儲存失敗。請按 Ctrl+S 重試。' + (error.message ? ' ' + error.message : ''), true);
+    status(tr('儲存失敗。請按 Ctrl+S 重試。') + (error.message ? ' ' + tr(error.message) : ''), true);
     return false;
   }
 }
@@ -166,7 +169,7 @@ const editor = createEditor({
     const rejected = (owner && owner !== block && depth <= owner.depth) ||
       (depth > block.depth && previousOwner && previousOwner !== owner && (owner || subtree(note, block).some((item) => item.groupId)));
     if (rejected) {
-      routeMessage = '這次縮進會跨越歸集組邊界。請用條目操作調整整組。';
+      routeMessage = tr('這次縮進會跨越歸集組邊界。請用條目操作調整整組。');
       refreshRelations();
     }
     return !rejected;
@@ -254,7 +257,7 @@ function button(label, action, title = label, literal = false) {
 }
 
 function displayTitle(note) {
-  return note.title.trim() || (note.type === 'journal' ? '未命名日誌' : '未命名筆記');
+  return note.title.trim() || (note.type === 'journal' ? tr('未命名日誌') : tr('未命名筆記'));
 }
 
 function refreshRelations() {
@@ -267,24 +270,37 @@ function refreshRelations() {
       const handle = blockRow(block.id)?.querySelector('.editor-number');
       if (handle) {
         handle.draggable = true;
-        handle.title = '拖動整組到另一個條目之后';
+        handle.title = tr('拖動整組到另一個條目之后');
       }
     }
   }
   const block = selectedBlock();
   const route = activeNote.type === 'journal' && block && !linkedRoot(activeNote, block) && routeFor(liveNotes(), block);
   const message = routeMessage || (route ? route.path && !route.parent
-    ? '找不到歸集位置 ' + route.marker
-    : '將歸入 ' + displayTitle(route.note) + (route.path ? ' · ' + route.path : '') : '');
-  $('route-status').textContent = message;
-  $('route-status').hidden = !message;
+    ? tr('找不到歸集位置 ') + route.marker
+    : tr('將歸入 ') + displayTitle(route.note) + (route.path ? ' · ' + route.path : '') : '');
+  const bar=$('route-status');
+  bar.textContent = message;
+  const root=block && linkedRoot(activeNote,block);
+  const other=root && peerOf(activeNote,root);
+  if(other) {
+    const journal=activeNote.type === 'journal' ? activeNote : other.note;
+    const origin=journal===activeNote?root:other.block;
+    const date=journal.blocks.slice(0,journal.blocks.indexOf(origin)+1).reverse().find(b=>b.kind==='date')?.date;
+    const name=displayTitle(other.note);
+    const link=button([tr('連動'),name,date].filter(Boolean).join(' · '),()=>jumpTo(other.note,other.block),tr('前往連動的原文'),true);
+    link.id='linked-origin';
+    link.onmousedown=e=>e.preventDefault();
+    bar.replaceChildren(link);
+  }
+  bar.hidden = !message && !other;
 }
 
 function hydrateReferences(root) {
   const inline = root.querySelectorAll('[data-reference]');
   const byId = inline.length ? new Map(locationsNow().map((item) => [item.block.id, item])) : null;
   for (const link of inline) {
-    const label = byId.get(link.dataset.reference)?.label ?? '目標已刪除';
+    const label = byId.get(link.dataset.reference)?.label ?? tr('目標已刪除');
     if (link.textContent !== label) link.textContent = label;
   }
   paintKeywords(root);
@@ -348,13 +364,13 @@ function configureKeyword(block) {
     const existing = (state.keywords ?? []).find((entry) => entry.blockId === block.id);
     input.value = existing?.word ?? text(block).trim().split(/\s+/)[0]?.slice(0, 40) ?? '';
     input.maxLength = 40;
-    input.setAttribute('aria-label', '關鍵詞');
+    input.setAttribute('aria-label', tr('關鍵詞'));
     const error = document.createElement('p');
     const save = (word) => {
       pruneKeywords();
       state.keywords ??= [];
       if (word && state.keywords.some((entry) => entry.word === word && entry.blockId !== block.id)) {
-        error.textContent = '這個關鍵詞已指向另一條。';
+        error.textContent = tr('這個關鍵詞已指向另一條。');
         return;
       }
       state.keywords = state.keywords.filter((entry) => entry.blockId !== block.id);
@@ -424,16 +440,15 @@ function collect(block, ask = true, journal = activeNote) {
   if (!route || block.detachedMarker === route.marker) return;
   if ((route.path && !route.parent) || (route.parent && linkedRoot(route.note, route.parent)) ||
       subtree(journal, block).slice(1).some((child) => child.groupId)) {
-    routeMessage = '暫不能歸入 ' + route.marker + '，請選擇存在且未歸集的父條目。';
+    routeMessage = tr('無法歸入 {target}。請選擇尚未連結的現有上層條目。', {target:route.marker});
     refreshRelations();
     return;
   }
   if (previous && !ask) return;
-  if (previous && !window.confirm('將整組移入「' + displayTitle(route.note) + '」的 ' + route.marker +
-    '？指向專題位置的引用將更新編號，仍指向同一條。')) return;
+  if (previous && !window.confirm(tr('移到「{name}」的 {target}？連結仍會指向原條目，編號會更新。', {name:displayTitle(route.note), target:route.marker}))) return;
   const existing = previous ? removeSubtree(previous.note, previous.block) : [];
   placeGroup(journal, block, route, existing);
-  routeMessage = '已歸入 ' + route.marker;
+  routeMessage = tr('已歸入 ') + route.marker;
   refreshRelations();
   refreshPanes();
   scheduleSave();
@@ -506,15 +521,15 @@ function insertReference(target, draft) {
 
 function chooseReference(query = '', draft = makeReferenceDraft()) {
   if (!draft) {
-    window.alert('請先把光標放在要插入引用的條目中。');
+    window.alert(tr('請先把光標放在要插入引用的條目中。'));
     return;
   }
   $('reference-suggestion').hidden = true;
   openAction('插入引用', (list, dialog) => {
     const input = document.createElement('input');
     input.type = 'search';
-    input.placeholder = '筆記名、關鍵詞、編號或正文';
-    input.setAttribute('aria-label', '搜尋引用目標');
+    input.placeholder = tr('筆記名、關鍵詞、編號或正文');
+    input.setAttribute('aria-label', tr('搜尋引用目標'));
     input.value = query;
     const all = locationsNow();
     const render = () => {
@@ -527,7 +542,7 @@ function chooseReference(query = '', draft = makeReferenceDraft()) {
         entry.label + ' · ' + displayTitle(entry.note) + ' · ' + text(entry.block).slice(0, 100),
         () => { dialog.close(); insertReference(entry, draft); }
       )));
-      if (!found.length) list.textContent = '沒有匹配的條目';
+      if (!found.length) list.textContent = tr('沒有匹配的條目');
     };
     list.before(input);
     input.addEventListener('input', render);
@@ -553,27 +568,22 @@ function suggestReference() {
   if (!all.some((entry) => entry.path === token || entry.label === token)) return;
   referenceDraft = makeReferenceDraft(token);
   if (!referenceDraft) return;
-  const link = button('引用 ' + token + '…', () => chooseReference(token, referenceDraft));
+  const link = button(tr('引用 ') + token + '…', () => chooseReference(token, referenceDraft));
   link.onmousedown = (event) => event.preventDefault();
   suggestion.replaceChildren(link);
   suggestion.hidden = false;
 }
 
-function showBacklinks(block) {
-  openAction('被引用', (list, dialog) => {
-    for (const entry of locationsNow()) {
-      const template = document.createElement('template');
-      template.innerHTML = entry.block.html;
-      if (!template.content.querySelector('[data-reference="' + CSS.escape(block.id) + '"]') &&
-          !keywordMatches(template.content, entry.block.id).some((match) => match.id === block.id)) continue;
-      list.append(button(entry.label + ' · ' + text(entry.block).slice(0, 100), () => {
-        dialog.close();
-        jumpTo(entry.note, entry.block);
-      }));
-    }
-    if (!list.children.length) list.textContent = '此位置還沒有被引用。';
-  });
+function* backlinks(block) {
+  for (const entry of locationsNow()) {
+    const template = document.createElement('template');
+    template.innerHTML = entry.block.html;
+    if (template.content.querySelector('[data-reference="' + CSS.escape(block.id) + '"]') ||
+        keywordMatches(template.content, entry.block.id).some(match=>match.id===block.id))yield entry;
+  }
 }
+
+function showBacklinks() { $('open-backlinks').click(); }
 
 function redrawActive() {
   readPosition();
@@ -599,8 +609,8 @@ function moveGroup(root) {
     list.append(button('移到筆記開頭', () => move(null, false)), button('移到筆記末尾', () => move(null, true)));
     for (const option of options) {
       const label = option.path + ' ' + text(option.block).slice(0, 45);
-      list.append(button('放在 ' + label + ' 之后', () => move(option.block, true)));
-      if (!option.block.groupId) list.append(button('歸入 ' + label + ' 下', () => move(option.block, false)));
+      list.append(button(tr('放在 {name} 之後', {name:label}), () => move(option.block, true)));
+      if (!option.block.groupId) list.append(button(tr('歸入 {name} 下', {name:label}), () => move(option.block, false)));
     }
   });
 }
@@ -636,7 +646,7 @@ function blockActions() {
     if (root && activeNote.type === 'note') {
       list.append(button('移動整組', () => { dialog.close(); moveGroup(root); }));
       list.append(button('從專題移出', () => {
-        if (!peer || !window.confirm('從專題移出整組？日誌原文會保留。')) return;
+        if (!peer || !window.confirm(tr('從專題移出整組？日誌原文會保留。'))) return;
         peer.block.detachedMarker = peer.block.routeMarker;
         delete peer.block.groupId;
         removeSubtree(activeNote, root);
@@ -646,14 +656,14 @@ function blockActions() {
     }
     list.append(button('刪除條目及子條目', () => {
       if (peer && activeNote.type === 'note' && block !== root) {
-        window.alert('這個子條目與日誌共用結構。請從日誌刪除它，或把整個歸集組從專題移出。');
+        window.alert(tr('這個子條目與日誌共用結構。請從日誌刪除它，或把整個歸集組從專題移出。'));
         return;
       }
       const linked = subtree(activeNote, block).filter((entry) => entry.groupId)
         .map((entry) => peerOf(activeNote, entry)).filter(Boolean);
       const isJournal = activeNote.type === 'journal';
-      if (!window.confirm(isJournal && (peer || linked.length) ? '將刪除日誌和專題中的對應內容。繼續？' :
-        linked.length ? '將刪除專題中的條目及其子條目，並保留日誌原文。繼續？' : '將刪除此條目及其子條目。繼續？')) return;
+      if (!window.confirm(isJournal && (peer || linked.length) ? tr('將刪除日誌和專題中的對應內容。繼續？') :
+        linked.length ? tr('將刪除專題中的條目及其子條目，並保留日誌原文。繼續？') : tr('將刪除此條目及其子條目。繼續？'))) return;
       for (const entry of linked) {
         if (isJournal) removeSubtree(entry.note, entry.block);
         else {
@@ -674,16 +684,16 @@ function configureAlias() {
   if (activeNote.type !== 'note') return;
   openAction('專題與引用簡稱', (list, dialog) => {
     const input = document.createElement('input');
-    input.placeholder = '例如 執';
+    input.placeholder = tr('例如 執');
     input.value = activeNote.alias ?? '';
-    input.setAttribute('aria-label', '專題簡稱');
+    input.setAttribute('aria-label', tr('專題簡稱'));
     const error = document.createElement('div');
     error.setAttribute('role', 'alert');
     const save = () => {
       const alias = input.value.trim();
       if ((alias && !/^[\p{L}][\p{L}\p{N}_-]{0,19}$/u.test(alias)) ||
           (alias && liveNotes().some((note) => note !== activeNote && note.alias === alias))) {
-        error.textContent = '請輸入唯一簡稱，以文字開頭，可含數字、下劃線和連字符。';
+        error.textContent = tr('請輸入唯一簡稱，以文字開頭，可含數字、下劃線和連字符。');
         return;
       }
       if (alias) activeNote.alias = alias;
@@ -705,9 +715,9 @@ function filterTopicDates() {
     const to = document.createElement('input');
     for (const [input, label] of [[from, '開始日期'], [to, '結束日期']]) {
       input.type = 'date';
-      input.setAttribute('aria-label', label);
+      input.setAttribute('aria-label', tr(label));
       const field = document.createElement('label');
-      field.append(label + ' ', input);
+      field.append(tr(label) + ' ', input);
       list.before(field);
     }
     const render = () => {
@@ -721,7 +731,7 @@ function filterTopicDates() {
         dialog.close();
         revealBlock(block.id);
       })));
-      if (!matching.length) list.textContent = '這個日期范圍內沒有條目。';
+      if (!matching.length) list.textContent = tr('這個日期范圍內沒有條目。');
     };
     from.oninput = to.oninput = render;
     render();
@@ -835,7 +845,7 @@ function renderLibrary() {
     row.textContent = text(first.block).slice(0, 75);
     list.append(row);
     for (const { note, block } of entries) {
-      const link = button((note.type === 'journal' ? '打開日誌 · ' : '打開專題 · ') + displayTitle(note),
+      const link = button((note.type === 'journal' ? tr('打開日誌 · ') : tr('打開專題 · ')) + displayTitle(note),
         () => focusedPane ? setPane(focusedPane, note, block.id) : switchNote(note, block.id));
       decorate(link, note, block, displayTitle(note));
       list.append(link);
@@ -855,6 +865,7 @@ function renderLibrary() {
         continue;
       }
       const details = document.createElement('details');
+      details.dataset.folder=folder.id;
       details.open = Boolean(query) || openLibraryFolders.has(folder.id);
       if (!query) details.ontoggle = () => {
         if (details.open) openLibraryFolders.add(folder.id);
@@ -873,7 +884,7 @@ function renderLibrary() {
   if (!list.children.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = '沒有匹配的筆記';
+    empty.textContent = tr('沒有匹配的筆記');
     list.append(empty);
   }
 }
@@ -930,7 +941,7 @@ function renderOutline() {
   if (!fragment.childNodes.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = '還沒有標題或條目';
+    empty.textContent = tr('還沒有標題或條目');
     fragment.append(empty);
   }
   outline.replaceChildren(fragment);
@@ -1045,7 +1056,7 @@ function localMatches(query) {
 }
 
 function showMatch() {
-  $('find-count').textContent = matches.length ? (matchIndex + 1) + ' / ' + matches.length : localSearch.value ? '0 處' : '';
+  $('find-count').textContent = matches.length ? (matchIndex + 1) + ' / ' + matches.length : localSearch.value ? tr('0 處') : '';
   $('find-prev').disabled = $('find-next').disabled = !matches.length;
   CSS.highlights.delete('note-match-current');
   if (matches[matchIndex]) CSS.highlights.set('note-match-current', new Highlight(matches[matchIndex].range));
@@ -1108,7 +1119,7 @@ function bindSidebarResize() {
   const sidebar = $('sidebar');
   const key = 'sidebar-width';
   const defaultWidth = 225;
-  let width = Number(localStorage.getItem(key)) || defaultWidth;
+  let width = Number(preferences.getItem(key)) || defaultWidth;
   const limit = () => Math.min(520, Math.floor(innerWidth * .55));
   const clamp = value => Math.min(limit(), Math.max(120, Math.round(value)));
   const apply = () => {
@@ -1118,7 +1129,7 @@ function bindSidebarResize() {
     handle.setAttribute('aria-valuemax', String(limit()));
     handle.setAttribute('aria-valuenow', String(actual));
   };
-  const remember = () => localStorage.setItem(key, String(width));
+  const remember = () => preferences.setItem(key, String(width));
   handle.onpointerdown = event => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -1196,7 +1207,7 @@ function openSettings() {
   for (let index = 0; index < Math.max(8, state.settings.indents.length); index += 1) {
     const label = document.createElement('label');
     const input = document.createElement('input');
-    label.textContent = '第 ' + (index + 2) + ' 級';
+    label.textContent = tr('第 {n} 層', {n:index+2});
     input.type = 'text';
     input.maxLength = 3;
     input.value = state.settings.indents[index] ?? '';
@@ -1208,7 +1219,7 @@ function openSettings() {
   headings.replaceChildren();
   for (const [level, size] of Object.entries(headingDefaults)) {
     const label = document.createElement('label');
-    label.textContent = level === 'date' ? '日誌日期' : '標題 ' + level;
+    label.textContent = level === 'date' ? tr('日誌日期') : tr('標題 {n}', {n:level});
     const input = document.createElement('input');
     input.type = 'number';
     input.min = '10'; input.max = '80'; input.required = true;
@@ -1241,7 +1252,7 @@ function saveSettings(event) {
   const widths = [...$('indent-fields').querySelectorAll('input')].map((input) => input.value.trim().toLowerCase());
   if (widths.some((value) => value && value !== 'tab' && !/^(?:[1-9]|1\d|20)$/.test(value))) {
     event.preventDefault();
-    $('settings-error').textContent = '請填 1 至 20、tab，或留空沿用上一層。';
+    $('settings-error').textContent = tr('請填 1 至 20、tab，或留空沿用上一層。');
     return;
   }
   let last = defaultIndents[0];
@@ -1271,7 +1282,7 @@ function openTimeDialog(block, note = activeNote) {
 
 async function fileOperation(action, value) {
   try { return await api.file(action, value); }
-  catch (error) { window.alert(error.message); return null; }
+  catch (error) { window.alert(tr(error.message)); return null; }
 }
 
 function hydrateAssets(root) {
@@ -1348,7 +1359,7 @@ function bindAssetEvents(root, draftMaker) {
 function showTrash() {
   openAction('回收站', (list, dialog) => {
     const trashed = state.notes.filter((note) => note.deletedAt);
-    for (const note of trashed) list.append(button('恢復 · ' + displayTitle(note), () => {
+    for (const note of trashed) list.append(button(tr('恢復 · ') + displayTitle(note), () => {
       for (const placement of note.removedPlacements ?? []) {
         const peer = state.notes.find((item) => item.id === placement.noteId);
         if (peer && !peer.blocks.some((block) => block.id === placement.blocks[0].id) && !insertGroup(peer, placement)) {
@@ -1368,9 +1379,9 @@ function showTrash() {
       refreshPanes();
       scheduleSave();
     }));
-    if (!trashed.length) list.textContent = '回收站為空。';
+    if (!trashed.length) list.textContent = tr('回收站為空。');
     else list.append(button('清空回收站', async () => {
-      if (!window.confirm('永久刪除回收站中的 ' + trashed.length + ' 篇筆記及其歷史版本？')) return;
+      if (!window.confirm(tr('永久刪除資源回收筒內的筆記及其歷史版本（{n} 篇）？', {n:trashed.length}))) return;
       const deleted = new Set(trashed.map((note) => note.id));
       state.notes = liveNotes();
       for (const id of deleted) delete state.history[id];
@@ -1383,7 +1394,7 @@ function showTrash() {
       renderBookmarks();
       if (await saveNow()) {
         try { await api.purge(unused); }
-        catch (error) { status('筆記已清除，清理恢復副本或附件緩存失敗。' + error.message, true); }
+        catch (error) { status(tr('筆記已清除，清理恢復副本或附件緩存失敗。') + tr(error.message), true); }
       }
     }));
   });
@@ -1429,7 +1440,7 @@ function openNoteActions(note) {
 }
 
 function trashNote(note) {
-  if (!window.confirm('將「' + displayTitle(note) + '」移到回收站？')) return;
+  if (!window.confirm(tr('將「{name}」移到回收站？', {name:displayTitle(note)}))) return;
   leaveActive();
   for (const pane of [...panes]) if (pane.note === note) closePane(pane);
   if (note.type === 'journal') {
@@ -1471,25 +1482,46 @@ function dataMenu() {
     summary.textContent = tr('本機資料大小：約 {size}').replace('{size}', format(total));
     list.append(summary);
     if (!api.mobile) list.append(button('打開資料資料夾', () => fileOperation('directory')));
+    async function restore(backup) {
+      if(!backup||!await reviewImport(backup,state))return;
+      if(deviceSync.busy?.()) {window.alert(tr('同步中，請稍後再匯入。'));return;}
+      leaveActive();
+      clearTimeout(saveTimer);
+      try {
+        const {syncCheckpoint,...copy} = backup;
+        await api.save(state);
+        await api.save(copy,'import');
+      } catch(error) { window.alert(tr(error.message));scheduleSave();return; }
+      api.reload();
+    }
     list.append(button('匯出三板塊備份', async () => {
       leaveActive();
       const { syncCheckpoint, ...backup } = state;
       if (await fileOperation('exportData', backup)) status('已匯出備份');
-    }), button('匯入三板塊備份', async () => {
-      const backup = await fileOperation('importData');
-      if (!backup) return;
-      if (!window.confirm(tr('匯入備份會覆蓋這台裝置的筆記與日誌、待辦和記帳資料。可先匯出當前資料。繼續？'))) return;
-      clearTimeout(saveTimer);
-      try { await api.save(backup); }
-      catch (error) { window.alert(error.message); return; }
-      dialog.close();
-      for (const pane of [...panes]) closePane(pane);
-      activeNote = null;
-      returnStack.length = 0;
-      $('return-link').disabled = true;
-      installState(backup);
-      status('已匯入本地資料');
-    }));
+    }), button('匯入三板塊備份', async () => restore(await fileOperation('importData'))));
+    const local=button('還原自動備份',async()=>{
+      const keys=await fileOperation('restoreLocal');
+      if(!keys)return;
+      openAction('還原自動備份',items=>{
+        if(!keys.length)items.append(tr('尚無自動備份'));
+        for(const key of keys) {
+          const name=key.split('/').pop();
+          items.append(button(name==='before-import'?tr('上次匯入前'):name,async()=>restore(await fileOperation('readLocal',key))));
+        }
+      });
+    });
+    local.id='local-copies';
+    list.append(local);
+    for(const [all,label] of [[false,'匯出目前筆記為 Markdown'],[true,'匯出全部筆記為 Markdown']]) {
+      const exportButton=button(label,async()=>{
+        leaveActive();
+        const notes=all ? liveNotes() : [activeNote];
+        const payload={name:all?'Oligarchy':displayTitle(activeNote),content:markdown(notes)};
+        if(await fileOperation('markdown',payload)) status('已匯出 Markdown');
+      });
+      exportButton.id=all?'markdown-all':'markdown-one';
+      list.append(exportButton);
+    }
     if (!api.mobile) list.append(button('匯出當前筆記為 Word', async () => {
       const note = activeNote;
       if (await fileOperation('docx', await downloadDocument(state, note, api.file))) status('已匯出 Word 文檔');
@@ -1497,7 +1529,7 @@ function dataMenu() {
   });
 }
 
-const deviceSync = mountSync({
+const deviceSync = demo ? offline : mountSync({
   report: status,
   request: payload => api.syncRequest(payload),
   getSnapshot() {
@@ -1572,11 +1604,11 @@ function addColors(toolbar, controller) {
   panel.className = 'format-popover';
   const color = document.createElement('input');
   color.type = 'color';
-  color.setAttribute('aria-label', '自定義文字顏色');
+  color.setAttribute('aria-label', tr('自定義文字顏色'));
   color.onchange = () => { panel.hidePopover(); controller.format('foreColor', color.value); };
   panel.append(color);
   for (const [label, value] of palette) {
-    const swatch = button(label, () => { panel.hidePopover(); controller.format('foreColor', value); }, label + '色');
+    const swatch = button(label, () => { panel.hidePopover(); controller.format('foreColor', value); }, tr(label));
     swatch.className = 'color-swatch';
     swatch.style.setProperty('--swatch', value);
     swatch.onmousedown = (event) => event.preventDefault();
@@ -1612,7 +1644,7 @@ function compactToolbar(toolbar) {
     'Paragraph': 'Style',
     'Format painter': 'Painter',
     'Insert link': 'Link',
-    'Entry actions': 'Actions',
+    'Entry actions': 'Entry',
     'Topic alias': 'Alias',
     'Filter by writing date': 'Dates',
     'Attach file': 'Attach',
@@ -1628,12 +1660,12 @@ function compactToolbar(toolbar) {
   positionPopover(more, panel);
   toolbar.append(more, panel);
   const observer = new ResizeObserver(() => {
-    const compact = toolbar.clientWidth < 760;
+    const compact = toolbar.clientWidth < 935;
     if (more.hidden === !compact) return;
     more.hidden = !compact;
     if (!compact && panel.matches(':popover-open')) panel.hidePopover();
     for (const control of controls) {
-      if (compact && !keep.has(control.title) && !keep.has(control.textContent.trim())) panel.append(control);
+      if (compact && !['find-toggle','link-entry'].includes(control.id) && !keep.has(control.title) && !keep.has(control.textContent.trim())) panel.append(control);
       else toolbar.insertBefore(control, more);
     }
   });
@@ -1645,7 +1677,7 @@ function addBookmark(note, block) {
   openAction('添加書籤', (list, dialog) => {
     const field = document.createElement('input');
     field.value = block ? text(block).trim().slice(0, 24) : displayTitle(note);
-    field.setAttribute('aria-label', '書籤名稱');
+    field.setAttribute('aria-label', tr('書籤名稱'));
     const apply = () => {
       const name = field.value.trim();
       if (!name) return;
@@ -1665,7 +1697,7 @@ function goBookmark(bookmark, newPane = false) {
   const note = liveNotes().find((item) => item.id === bookmark.noteId);
   if (!note) return;
   const block = note.blocks.find((item) => item.id === bookmark.blockId);
-  if (bookmark.blockId && !block) { window.alert('書籤所指的條目已刪除。'); return; }
+  if (bookmark.blockId && !block) { window.alert(tr('書籤所指的條目已刪除。')); return; }
   if (newPane) { addPane(note, block?.id); return; }
   if (focusedPane) setPane(focusedPane, note, block?.id);
   else switchNote(note, block?.id);
@@ -1684,7 +1716,7 @@ function renderBookmarks() {
       openAction(bookmark.name, (list, dialog) => {
         const name = document.createElement('input');
         name.value = bookmark.name;
-        name.setAttribute('aria-label', '書籤名稱');
+        name.setAttribute('aria-label', tr('書籤名稱'));
         list.append(name, button('重命名', () => {
           if (!name.value.trim()) return;
           bookmark.name = name.value.trim();
@@ -1806,7 +1838,7 @@ function addPane(note = activeNote, target) {
   const header = document.createElement('div');
   header.className = 'document-head';
   const select = document.createElement('select');
-  select.setAttribute('aria-label', '選擇本列筆記');
+  select.setAttribute('aria-label', tr('選擇本列筆記'));
   select.append(...liveNotes().map((item) => new Option(displayTitle(item), item.id)));
   const toolbar = document.createElement('div');
   toolbar.className = 'toolbar';
@@ -1885,7 +1917,6 @@ function installState(next) {
   for (const note of state.notes) if (note.deletedAt) delete note.alias;
   unpackSyncData(state);
   state.settings ??= {};
-  if (!trialProfile) installMatrix(state);
   pruneKeywords();
   state.settings.indents ??= defaultIndents;
   state.settings.theme ??= 'dark';
@@ -1909,84 +1940,48 @@ function installState(next) {
   tasks?.recordDailyTasks();
 }
 
-function showTutorial() {
-  const steps = [
-  [
-    "建立練習日誌",
-    "點「下一篇」建立日誌，在標題加上「練習」。輸入第一個條目，再按 Enter 新增一條。"
-  ],
-  [
-    "編輯多級條目",
-    "在第二個條目按 Tab 降一級，按 Shift+Tab 升回去。試試 Shift+Enter 在同一條目內換行，再選取文字按 B 加粗。"
-  ],
-  [
-    "練習建立引用",
-    "用「新建筆記」建立一篇練習筆記。回到練習日誌，點「插入引用」，搜尋並選擇練習筆記。點引用跳轉，再按頂欄「返回」。"
-  ],
-  [
-    "歸入專題",
-    "在練習筆記中設定專題簡稱，例如「練」。回到練習日誌，在新條目開頭輸入簡稱、空格和正文，再按 Enter。打開專題筆記查看歸集結果。"
-  ],
-  [
-    "練習排程與日課",
-    "切到「待辦」，新增一筆 15 分鐘的練習任務，拖到今天，再勾選完成。用「新增日課」建立一筆練習日課，勾選後從「任務歷史」查看當天紀錄。"
-  ],
-  [
-    "認識記帳",
-    "從頂欄切到「記帳」。可在新增記錄選收入或支出，選過去日期補記。月、週和指定日期段的金額按天分攤。總積蓄是累計收入減支出，再計入手動調整，可為負數。"
-  ],
-  [
-    "查看歷史與匯出",
-    "回到「筆記」，在練習筆記修改一行並按 Ctrl+S。再到「資料與匯出」查看備份及 Word 匯出入口。"
-  ],
-  [
-    "清理練習資料",
-    "右擊練習筆記或日誌，移到回收站。練習任務可從「⋯」刪除，練習日課可用「停止日課」歸檔。"
-  ]
-];
-  const panel = $('tutorial');
-  const key = 'tutorial-step';
-  let index = Math.min(steps.length - 1, Math.max(0, Number(localStorage.getItem(key)) || 0));
-  const close = () => { panel.hidden = true; };
-  function render() {
-    localStorage.setItem(key, String(index));
-    const [title, text] = steps[index];
-    const heading = document.createElement('h2');
-    heading.textContent = tr('新手教程') + ' · ' + (index + 1) + '/' + steps.length + ' · ' + tr(title);
-    const instructions = document.createElement('p');
-    instructions.textContent = tr(text);
-    const actions = document.createElement('div');
-    actions.className = 'dialog-actions';
-    const previous = button('上一步', () => { index--; render(); });
-    previous.disabled = index === 0;
-    const next = button(index === steps.length - 1 ? '完成教程' : '下一步', () => {
-      if (++index < steps.length) render();
-      else { localStorage.removeItem(key); close(); }
-    });
-    const skip = button('跳過此步', () => next.click());
-    skip.hidden = index === steps.length - 1;
-    actions.append(previous, next, skip, button('退出教程', close));
-    panel.replaceChildren(heading, instructions, actions);
-    panel.hidden = false;
-  }
-  render();
+const onboarding = experience({
+  api, getState: () => state,
+  async save() {
+    for (const pane of panes) { pane.editor.flush(); synchronize(state.notes, pane.note); }
+    leaveActive();
+    return saveNow();
+  },
+  show(section) {
+    if (!$('ledger-panel').hidden) $('close-ledger').click();
+    tasks.close();
+    if (section === 'tasks') tasks.open();
+    else if (section === 'ledger') ledger.open();
+    else if (section === 'notes') $('today').click();
+  },
+  openNote: switchNote,
+});
+
+function showAbout() {
+  const dialog = $('about');
+  $('about-author').textContent = say('開發者','开发者','Developer') + ' · ZhongTianyang0915';
+  $('about-license').textContent = tr('僅限非商用。再發布須署名，修改版須說明變更。');
+  $('about-repo').onclick = () => api.about('project');
+  $('about-release').onclick = () => api.about('releases');
+  $('about-version').textContent = '…';
+  api.about('version').then(value => { $('about-version').textContent = value; });
+  dialog.showModal();
 }
 
 function showHelp() {
   const guide = [
-    ['日誌與筆記', '「今天」打開今日小節。「跳轉到指定日期」可選擇其他日期，缺少小節時會建立。「開啟下一篇日誌」手動分篇。左側「新建筆記」建立普通筆記，搜尋框查找標題和正文，篇內用 Ctrl+F。'],
-    ['編號與編輯', 'Enter 續號，Tab 和 Shift+Tab 調整層級，Shift+Enter 在條目內換行。Enter 后立即按 Backspace 可把空編號並回上一條。右擊條目查看或修改寫作時間。'],
-    ['字體和顏色', '在設定中，可為目前外觀模式選擇全域字型，套用到所有筆記和日誌。工具列可調整所選文字的字級、顏色和樣式，或用格式刷套用格式。'],
-    ['專題歸集', '在普通筆記中設置唯一簡稱，例如「執」。日誌行首輸入「執 」或「執.2 」，按 Enter 將整組歸入專題或指定父條目。兩處可編輯；在專題拖動組編號可獨立重排。'],
-    ['引用與書籤', '輸入 [[ 或點擊「插入引用」搜尋目標。引用可分別跳到日誌和專題。懸停看摘要，點擊跳轉，再用「返回引用前」返回。「條目操作」可查看反向引用和添加書籤。日期標題可右擊添加書籤。'],
-    ['多欄與縮放', '點擊「新增列」，每列獨立選篇和滾動，同一篇的修改同步顯示。Ctrl＋滾輪縮放全窗，Ctrl＋0 恢復。'],
-    ['儲存與刪除', '編輯自動儲存。右擊筆記可移入回收站。刪專題保留日誌；刪除日誌會移除專題中的對應內容。手動清空回收站才永久刪除。'],
-    ['附件與遷移', '「插入附件」或粘貼圖片可添加本地文件。圖片在正文中顯示。資料與匯出可查看占用、匯出備份和匯入備份。匯入用于換電腦，會覆蓋目標資料。Word 保留引用編號文字，普通附件另存。'],
-    ['待辦', '用日、周、月或 90 天視圖查看任務。無日期任務可拖入日期，逾期一次性任務可改期。持續任務每日單獨勾選，可搜尋過往記錄。'],
-    ['錢包轉帳', '在記帳點「錢包轉帳」，選轉出與轉入錢包、金額及日期。轉帳不計收支，合計積蓄不變。可點明細修改或刪除轉帳，兩個錢包會同時更新。'],
-    ['記帳', '可記收入、支出與分類。選過去日期即可補記。週以週一至週日計算，跨日金額按每日分攤。在統計選日期段及分類查看加總和日平均。點擊快捷記錄可一鍵記到當天、當週或當月。總積蓄反映累計收支，可輸入實際積蓄記下差額，金額可為負。記帳可匯出 CSV，三板塊可用同一份備份移轉，也可使用裝置同步。'],
-    ['窗口與托盤', '最小化后從任務欄恢復。關閉窗口后從托盤喚回；完全退出請用托盤菜單。'],
+    ["日誌與筆記","按「今天」開啟當天日誌，按「跳轉到」選其他日期。要分篇就按「下一篇」。筆記可單獨命名並放進資料夾。"],
+    ["編號與編輯","按 Enter 接續編號，Shift+Enter 在條目內換行。Tab 增加縮排，Shift+Tab 減少縮排。Ctrl+Enter 可新增最外層條目。"],
+    ["專題歸集","在筆記中設定簡稱「街」，回到日誌輸入「街 河岸散步」並按 Enter。整組內容會出現在該筆記，兩處可同步編輯。"],
+    ["引用與書籤","輸入 [[ 搜尋要引用的條目，點選連結前往原文。從條目操作可查看反向連結或加入書籤。"],
+    ["待辦","可在任務表單指定日期，預估時長可以留空。任務歷史顯示每日狀態，已停止的日課可在日課歸檔查看。"],
+    ["記帳","可補記收支或按週、月、日期範圍分攤。轉帳不影響總餘額。調整餘額時請輸入實際餘額，系統會記下差額。"],
+    ["備份與同步","離線就能使用。從資料選單匯出三個板塊的備份，匯入前請先備份本機資料。裝置同步不含附件檔案。"],
+    document.querySelector('link[href$="pico.css"]') ?
+      [say('寬螢幕操作','宽屏操作','Wide windows'),say('使用寬視窗並排閱讀筆記。其他工具收在「更多」選單。','使用宽窗口并排阅读笔记。其他工具收在“更多”菜单。','Use a wide window to read notes side by side. Choose More for additional tools.')] :
+    api.mobile ? ["手機操作","常用按鈕在頂端。按「更多」開啟其他工具，按「篩選」查看搜尋條件。錢包餘額與快捷記帳列可以左右滑動。"] : ["視窗與系統匣","關閉視窗後寡政仍在背景執行。要完全退出，請在通知區域的寡政圖示上按右鍵並選擇退出。"],
   ];
+
   function showPage(title, sections) {
     openAction(title, (list, dialog) => {
       for (const [label, description] of sections) {
@@ -2000,8 +1995,11 @@ function showHelp() {
     });
   }
   openAction('幫助', (list, dialog) => {
-    list.append(button('新手教程', () => { dialog.close(); showTutorial(); }));
+    onboarding.controls(list, dialog);
+    list.append(button(say('關於寡政','关于寡政','About Oligarchy'), () => { dialog.close(); showAbout(); }));
     list.append(button('功能指南', () => showPage('功能指南', guide)), button('更新說明', () => showPage('更新說明', [
+      [api.mobile ? '0.2.21' : '1.0.43', tr('新增全域搜尋、專注模式、快速新增任務、分攤明細與自動備份。')],
+      [api.mobile ? '0.2.20' : '1.0.42','新增獨立示範、分步教學和關於頁面，改善三種介面語言與手機工具列。'],
       ['1.0.17', '任務歷史改為同時顯示多天的唯讀清單。每日保留非日課任務的完成狀態，逾期未完成任務可留在之後的日期。'],
       ['1.0.16', '從日期欄或非日期欄新增任務時排到末尾。新增或移動日期任務後，保留目標日期的畫面位置。'],
       ['1.0.15', '新增選擇性 Supabase 裝置同步，支援筆記正文、引用、待辦、日課及每日可用時長。電腦版可在日曆按星期或逐日批次設定可用時長。'],
@@ -2037,19 +2035,24 @@ function showHelp() {
 function bindEvents() {
   const tool = $('toolbar');
   const reference = button('插入引用', () => chooseReference());
+  reference.id = 'link-entry';
   reference.onmousedown = (event) => event.preventDefault();
   const alias = button('專題簡稱', configureAlias);
   alias.id = 'topic-alias';
+  alias.title = say('用簡稱將日誌條目連結到這篇筆記','用简称把日记条目链接到这篇笔记','Link journal entries to this note using a short name');
   const dates = button('按寫作日期篩選', filterTopicDates);
   dates.id = 'topic-dates';
-  tool.append(reference, button('條目操作', blockActions), alias, dates);
+  const actions=button('條目操作',blockActions);
+  actions.id='entry-options';
+  tool.append(reference, actions, alias, dates);
   addColors(tool, editor);
   const attach = button('插入附件', async () => {
     const draft = makeReferenceDraft();
-    if (!draft) { window.alert('請先把光標放在要插入附件的條目中。'); return; }
+    if (!draft) { window.alert(tr('請先把光標放在要插入附件的條目中。')); return; }
     insertAssets(await fileOperation('pick'), draft);
   });
   attach.onmousedown = (event) => event.preventDefault();
+  attach.id='attach-entry';
   tool.append(attach, $('find-toggle'), $('outline-toggle'), button('⋯', () => openNoteActions(activeNote), '筆記操作'));
   if (api.mobile) {
     for (const [label, direction] of [['減少縮進', -1], ['增加縮進', 1]]) {
@@ -2061,13 +2064,16 @@ function bindEvents() {
   compactToolbar(tool);
   const menu = document.querySelector('.app-bar .spacer');
   const addPaneButton = button('新增列', () => addPane());
+  addPaneButton.id = 'add-pane';
   if (api.mobile) addPaneButton.classList.add('mobile-add-pane');
   menu.before(addPaneButton);
-  $('settings').after(button('幫助', showHelp), button('同步', deviceSync.run), button('資料與匯出', dataMenu));
+  const help = button('幫助', showHelp), sync = button('同步', deviceSync.run), data = button('資料與匯出', dataMenu);
+  help.id='help-menu'; sync.id='sync-now'; data.id='data-menu';
+  sync.disabled = data.disabled = attach.disabled = demo;
+  $('settings').after(help, sync, data);
+  $('settings-about').onclick = showAbout;
   shortenEnglishControls(document.querySelector('.notes-app-bar'), {
-    'Next journal': 'Next',
-    'Add pane': '+ Pane',
-    'Data and export': 'Data',
+    'Back up, import & export': api.mobile ? 'Data' : 'Back up, import & export',
   });
   $('settings-sync').onclick = () => { settingsDialog.close(); deviceSync.open(); };
   $('trash').onclick = showTrash;
@@ -2117,6 +2123,7 @@ function bindEvents() {
     if (target) movePlacement(draggedGroup, owner ?? target, true);
     draggedGroup = null;
   });
+  editorRoot.addEventListener('focusin',()=>requestAnimationFrame(()=>{if(activeNote)refreshRelations()}));
   editorRoot.addEventListener('dragend', () => { draggedGroup = null; });
   editorRoot.addEventListener('input', (event) => {
     if (event.isComposing) return;
@@ -2140,7 +2147,7 @@ function bindEvents() {
     const target = referenceTarget(link.dataset.reference);
     const rect = link.getBoundingClientRect();
     const lineBudget = Math.max(3, Math.min(12, Math.floor(Math.max(rect.top, innerHeight - rect.bottom) / 24) - 1));
-    const body = target ? text(target.block) : '目標已刪除';
+    const body = target ? text(target.block) : tr('目標已刪除');
     const displayed = body.split('\n').slice(0, lineBudget).join('\n').slice(0, lineBudget * 28);
     const children = target ? subtree(target.note, target.block).slice(1)
       .filter((block) => block.depth === target.block.depth + 1) : [];
@@ -2357,52 +2364,67 @@ api.onCloseRequest(async () => {
 });
 api.onCloseComplete(() => { closing = false; });
 
-let trialProfile = false;
 try {
   translateMarkup();
-  trialProfile = await api.isTrial();
-  const stored = await api.load();
-  const firstRun = !stored && !localStorage.getItem('first-language-chosen');
-  const loaded = stored ?? initialState();
-  if (firstRun) localStorage.setItem('first-language-pending', '1');
-  bindEvents();
-  installState(loaded);
-  void api.locale(locale);
-  $('ui-language').value = locale;
-  $('ui-language').onchange = async (event) => {
-    leaveActive();
-    if (!await saveNow()) { event.target.value = locale; return; }
-    localStorage.setItem('ui-language', event.target.value);
-    api.reload();
-  };
-  if (localStorage.getItem('first-language-pending')) {
+  let stored = await api.load();
+  if(stored?.recoveryRequired && stored.schemaVersion===undefined) {
+    stored=await recoverOnStartup(api,stored.previous);
+  }
+  const firstRun = !demo && ((!stored && !localStorage.getItem('first-language-chosen')) || localStorage.getItem('first-language-pending'));
+  if (firstRun) {
     const languageDialog = $('first-language-dialog');
     languageDialog.addEventListener('cancel', event => event.preventDefault());
-    languageDialog.addEventListener('close', async () => {
+    languageDialog.addEventListener('close', () => {
       const language = languageDialog.returnValue;
-      if (!['zh-TW', 'zh-CN', 'en'].includes(language)) return;
-      if (language !== locale && !await saveNow()) {
-        languageDialog.showModal();
-        return;
-      }
+      if (!['zh-TW','zh-CN','en'].includes(language)) return languageDialog.showModal();
       localStorage.removeItem('first-language-pending');
-      localStorage.setItem('first-language-chosen', '1');
-      localStorage.setItem('ui-language', language);
-      if (language === locale) showTutorial();
-      else {
-        localStorage.setItem('tutorial-after-reload', '1');
-        api.reload();
-      }
+      localStorage.setItem('first-language-chosen','1');
+      localStorage.setItem('ui-language',language);
+      sessionStorage.setItem('oligarchy-next-view','welcome');
+      api.reload();
     });
     languageDialog.showModal();
-  } else if (localStorage.getItem('tutorial-after-reload')) {
-    localStorage.removeItem('tutorial-after-reload');
-    showTutorial();
+  } else {
+    bindEvents();
+    installState(demo ? sample(initialState(),createNote,localDate) : stored ?? initialState());
+    void api.locale(locale);
+    $('ui-language').value = locale;
+    $('ui-language').onchange = async (event) => {
+      if (demo) return;
+      leaveActive();
+      if (!await saveNow()) { event.target.value = locale; return; }
+      localStorage.setItem('ui-language',event.target.value);
+      api.reload();
+    };
+    mountSectionZoom();
+    onboarding.mount();
+    if (api.mobile && !document.querySelector('link[href$="pico.css"]')) (await import('./phone.js')).mountPhone();
+    else (await import('./navigation.js')).mountWorkspaceBars();
+    const show = key=>{
+      if (!$('ledger-panel').hidden) $('close-ledger').click();
+      tasks.close();
+      if(key==='tasks') tasks.open();
+      if(key==='ledger') ledger.open();
+    };
+    let selectOptions;
+    mountWorkspace({
+      api,state:()=>state,show,editor,data:dataMenu,
+      chooseSettings:select=>{selectOptions=select;},
+      select:key=>selectOptions(key),
+      showNote(note,block) { show('notes'); if(block) jumpTo(note,block);else switchNote(note); },
+      showFolder(folder) {
+        show('notes');document.body.classList.remove('focus-mode');$('leave-focus').hidden=true;
+        setSidebar(true);librarySearch.value='';openLibraryFolders.add(folder.id);renderLibrary();
+        const row=[...$('note-list').querySelectorAll('details')].find(n=>n.dataset.folder===folder.id);
+        row?.querySelector('summary')?.focus();
+      },
+      showTask(task) { show('notes'); tasks.inspect(task); },
+      showEntry(item) { show('notes'); ledger.inspect(item); }
+    });
+    installTools({api,editor,active:selectedBlock,links:backlinks,go:jumpTo});
   }
 } catch (error) {
   state = null;
-  status('無法打開本地資料。請保留原資料文件。' + (error.message ? ' ' + error.message : ''), true);
+  status(tr('無法打開本地資料。請保留原資料文件。') + (error.message ? ' ' + tr(error.message) : ''), true);
   document.querySelectorAll('button, input, select').forEach((element) => { element.disabled = true; });
 }
-
-mountSectionZoom();

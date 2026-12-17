@@ -1,10 +1,19 @@
+import traditional from './traditional.js';
 import english from './english.js';
 import simplified from './simplified.js';
 
 export const locale = ['zh-TW', 'zh-CN', 'en'].includes(localStorage.getItem('ui-language')) ?
   localStorage.getItem('ui-language') : 'zh-TW';
-const dictionary = locale === 'en' ? english : locale === 'zh-CN' ? simplified : {};
-export const tr = (value) => dictionary[value] ?? value;
+const dictionary = locale === 'en' ? english : locale === 'zh-CN' ? simplified : traditional;
+export function tr(value, params) {
+  if (typeof value === 'string' && value.includes('同步服務回應錯誤（HTTP ')) {
+    const match = value.match(/同步服務回應錯誤（HTTP (\d+)）。$/);
+    if (match) return tr('同步服務回應錯誤（HTTP {code}）。',{ code:match[1] });
+  }
+  const result = Object.hasOwn(dictionary, value) ? dictionary[value] : value;
+  if (!params || typeof params !== 'object' || typeof result !== 'string') return result;
+  return result.replace(/\{(\w+)\}/g, (token,key) => Object.hasOwn(params, key) ? String(params[key]) : token);
+}
 
 export function translateMarkup() {
   document.documentElement.lang = locale;

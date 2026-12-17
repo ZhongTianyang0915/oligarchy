@@ -1,10 +1,12 @@
+import { say } from './experience.js';
+import { el, sheet, control } from './tools.js';
 import { tr } from './i18n.js';
 import { dateAt } from './tasks.js';
 
 const dayMs = 86400000;
 const dayNumber = date => Date.parse(date + 'T00:00:00Z') / dayMs;
 const dateString = day => new Date(day * dayMs).toISOString().slice(0, 10);
-const formatAmount = cents => (cents / 100).toFixed(2) + ' ' + tr('元');
+import { preferences } from './experience.js';
 const directionName = entry => tr(({ income: '收入', adjustment: '積蓄調整', transfer: '錢包轉帳' })[entry.direction] ?? '支出');
 const shortcutPeriodLabels = { day: '當天', week: '當週', month: '當月' };
 const shortcutPeriod = item => Object.hasOwn(shortcutPeriodLabels, item.period) ? item.period : 'day';
@@ -55,7 +57,7 @@ export function ledgerTotals(entries, from, to, category) {
   return { total, income, average: total / (last - first + 1), matching };
 }
 
-export function ledgerCsv(entries, categoryName, shares, walletName = id => id) {
+export function ledgerCsv(entries, categoryName, shares, walletName = id => id, unit = 'CNY') {
   const cell = value => {
     const text = String(value);
     const safe = /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
@@ -63,7 +65,7 @@ export function ledgerCsv(entries, categoryName, shares, walletName = id => id) 
   };
   const columns = ['起日', '迄日', '錢包', '收支', '分類', '項目', '金額（元）', '轉入錢包'];
   if (shares) columns.push('篩選日期段分攤金額（元）');
-  const rows = [columns.map(cell).join(','),
+  const rows = [columns.map(label=>cell(tr(label).replace(/CNY|元/g,unit))).join(','),
     ...entries.map(item => [item.from, item.to, walletName(walletId(item)), directionName(item), categoryName(item.category), item.title].map(cell)
       .concat((item.cents / 100).toFixed(2), cell(item.direction === 'transfer' ? walletName(item.toWallet) : ''), shares ? [(shares.get(item.id) / 100).toFixed(2)] : []).join(','))];
   return rows.join('\r\n') + '\r\n';
@@ -73,6 +75,136 @@ export function mountLedger({ getState, save, exportCsv }) {
   const $ = id => document.getElementById(id);
   const panel = $('ledger-panel');
   const records = $('ledger-records');
+  let privateView = preferences.getItem('hide-amounts') === '1';
+  const units=['CNY','TWD','HKD','USD','EUR','GBP','JPY','KRW','SGD','CAD','AUD','CHF','INR','MYR','NZD','THB','BRL','PHP'];
+  let currency=preferences.getItem('ledger-currency');
+  if(!units.includes(currency))currency='CNY';
+  function labelAmounts(){
+    for(const input of document.querySelectorAll('input[name=amount]')){
+      const title=input.closest('label')?.firstChild;
+      if(!title||title.nodeType!==3)continue;
+      title.textContent=tr(input.closest('#ledger-balance-form')?'實際積蓄（元）':'金額（元）').replace(/元|CNY/g,currency)+' ';
+    }
+  }
+  labelAmounts();
+  const unitButton=control('ledger-unit',say('顯示幣別','显示币种','Display currency'),()=>{
+    const d=sheet('currency-settings',unitButton.textContent);
+    const select=el('select');
+    select.id='currency-code';
+    select.setAttribute('aria-label',unitButton.textContent);
+    const names=new Intl.DisplayNames([document.documentElement.lang||'en'],{type:'currency'});
+    for(const code of units) select.add(new Option(code+' · '+names.of(code),code));
+    select.value=currency;
+    const info=say('套用至這台裝置上的整本帳簿。只更換單位，不會換算金額。','应用到本机的整本账簿。只更换单位，不会换算金额。','Changes the unit for the whole ledger on this device. Amounts are not converted.');
+    d.append(el('p',info),select,control('currency-apply',tr('儲存'),()=>{
+      currency=select.value;
+      preferences.setItem('ledger-currency',currency);
+      labelAmounts();render();d.close();
+    }));
+    d.showModal();
+  });
+  const charts=control('ledger-charts',say('收支分析','收支分析','Spending & income'),()=>{
+    const d=sheet('ledger-report',charts.textContent);
+    const first=dayNumber(from.value),last=dayNumber(to.value);
+    const rows=matching.filter(({entry})=>!['adjustment','transfer'].includes(entry.direction));
+    if(privateView||!rows.length||!(last>=first)){
+      d.append(el('p',privateView?say('請先解除金額隱藏。','请先显示金额。','Show amounts to view this report.'):tr('沒有匹配的記錄。')));
+      d.showModal();return;
+    }
+    const span=last-first+1,step=Math.ceil(span/31);
+    const bins=Array.from({length:Math.ceil(span/step)},(_,i)=>({start:first+i*step,end:Math.min(last,first+(i+1)*step-1),income:0,expense:0}));
+    const groups=new Map();
+    let income=0,expense=0;
+    for(const {entry,share} of rows){
+      const key=entry.direction==='income'?'income':'expense';
+      if(key==='income')income+=share;
+      else {
+        expense+=share;
+        const name=categoryName(entry.category);
+        groups.set(name,(groups.get(name)||0)+share);
+      }
+      const a=dayNumber(entry.from),b=dayNumber(entry.to);
+      for(const bin of bins)bin[key]+=entry.cents*Math.max(0,Math.min(b,bin.end)-Math.max(a,bin.start)+1)/(b-a+1);
+    }
+    d.append(el('small',from.value+' – '+to.value+' · '+say('依目前篩選，排除轉帳及餘額調整','按当前筛选，不含转账和余额调整','Filtered · excludes transfers and adjustments')));
+    const figures=el('div','','report-figures');
+    for(const [key,n] of [['收入',income],['支出',expense],['收支淨額',income-expense]]){
+      const item=el('div',tr(key));item.append(el('strong',formatAmount(n)));figures.append(item);
+    }
+    d.append(figures);
+    if(expense){
+      d.append(el('h3',say('支出類別','支出分类','Expense breakdown')));
+      for(const [name,value] of [...groups].sort((a,b)=>b[1]-a[1])){
+        const line=el('div','','category-bar');
+        const bar=el('progress');bar.max=expense;bar.value=value;bar.setAttribute('aria-label',name);
+        line.append(el('span',name),el('strong',(value*100/expense).toFixed(1)+'% · '+formatAmount(value)),bar);
+        d.append(line);
+      }
+    }
+    d.append(el('h3',step===1?say('每日收支','每日收支','Daily activity'):say('分段收支','分段收支','Activity by period')));
+    const chart=el('div','','report-bars'),readout=el('output');
+    const max=Math.max(1,...bins.flatMap(b=>[b.expense,b.income]));
+    for(const bin of bins){
+      const period=dateString(bin.start)+(step>1?' – '+dateString(bin.end):'');
+      const label=period+' · '+tr('收入')+' '+formatAmount(bin.income)+' · '+tr('支出')+' '+formatAmount(bin.expense);
+      const select=()=>{readout.textContent=label;for(const b of chart.children)b.setAttribute('aria-pressed',String(b===slot))};
+      const slot=control('','',select);
+      slot.title=label;slot.setAttribute('aria-label',label);
+      slot.onfocus=slot.onmouseenter=select;
+      for(const k of ['income','expense']){
+        const bar=el('i','',k);
+        bar.style.height=(100*bin[k]/max)+'%';slot.append(bar);
+      }
+      chart.append(slot);
+    }
+    const legend=el('div','','report-legend');
+    legend.append(el('span',dateString(first)),el('span',tr('收入'),'income'),el('span',tr('支出'),'expense'),el('span',dateString(last)));
+    d.append(chart,legend,readout);
+    const endIndex=bins.reduce((last,b,i)=>b.income||b.expense?i:last,0);
+    chart.children[endIndex].click();
+    d.showModal();
+  });
+  panel.append(charts,unitButton);
+  const formatAmount = cents => privateView ? '••••' : (cents / 100).toFixed(2) + ' ' + currency;
+  const privacy = document.createElement('button');
+  privacy.type = 'button';
+  privacy.id = 'ledger-privacy';
+  const toggleLabel = () => {
+    privacy.textContent = tr(privateView ? '顯示金額' : '隱藏金額');
+    privacy.setAttribute('aria-pressed', String(privateView));
+    panel.classList.toggle('amounts-off', privateView);
+  };
+  privacy.onclick = () => {
+    privateView = !privateView;
+    preferences.setItem('hide-amounts', privateView ? '1':'0');
+    toggleLabel();
+    render();
+  };
+  toggleLabel();
+  $('ledger-balance').after(privacy);
+  const allocation = document.createElement('div');
+  allocation.id = 'allocation';
+  allocation.hidden = true;
+  $('ledger-entry-heading').after(allocation);
+  function showAllocation(item) {
+    allocation.replaceChildren();
+    allocation.hidden = !item || item.from === item.to;
+    if (allocation.hidden) return;
+    const span = dayNumber(item.to) - dayNumber(item.from) + 1;
+    const days = Math.max(0, Math.min(dayNumber(to.value),dayNumber(item.to)) - Math.max(dayNumber(from.value),dayNumber(item.from)) + 1) || 0;
+    const daily = item.cents / span;
+    const included = Math.round(item.cents * days / span);
+    for (const [name, value] of [
+      [tr('原始金額'), formatAmount(item.cents) + ' · ' + tr('共 {n} 天',{n:span})],
+      [tr('每日分攤'), privateView ? '••••' : (Number.isInteger(daily) ? '' : '≈ ') + (daily / 100).toFixed(4).replace(/(\.\d{2})0{1,2}$/, '$1') + ' ' + currency],
+      [tr('篩選範圍內'), tr('共 {n} 天',{n:days})+' · '+formatAmount(included)]
+    ]) {
+      const row = document.createElement('div'), total = document.createElement('strong');
+      total.textContent = value;
+      row.append(name,total);
+      allocation.append(row);
+    }
+  }
   const entryDialog = $('ledger-entry-dialog');
   const balanceDialog = $('ledger-balance-dialog');
   const balanceForm = $('ledger-balance-form');
@@ -183,8 +315,28 @@ export function mountLedger({ getState, save, exportCsv }) {
       }
       const row = document.createElement('div');
       row.className = 'ledger-record';
-      const label = action([item.title, (item.direction === 'transfer' ? walletName(walletId(item)) + ' → ' + walletName(item.toWallet) : walletName(walletId(item))), directionName(item), categoryName(item.category), formatAmount(share)].join(' · '),
-        () => item.direction === 'transfer' ? openTransfer(item) : openEntry(item));
+      const wallet = walletName(walletId(item));
+      const origin = item.direction === 'transfer' ? wallet + ' → ' + walletName(item.toWallet) : wallet;
+      const label = action('', () => item.direction === 'transfer' ? openTransfer(item) : openEntry(item));
+      label.className = 'entry-details';
+      const line = document.createElement('span');
+      line.className = 'amount-line';
+      const title = document.createElement('span');
+      title.textContent = item.title;
+      const amount = document.createElement('span');
+      amount.className = 'amount' + (item.direction === 'income' ? ' income' : '');
+      const type = item.direction || 'expense';
+      const sign = privateView || type === 'adjustment' ? '' : type === 'income' ? '+' : type === 'transfer' ? '⇄ ' : '−';
+      amount.textContent = sign + formatAmount(share);
+      amount.classList.add('kind-'+type);
+      const detail = document.createElement('small');
+      const description = [origin];
+      if (item.title !== directionName(item)) description.push(directionName(item));
+      if (item.category && item.direction !== 'transfer') description.push(categoryName(item.category));
+      detail.textContent = description.join(' · ');
+      label.title = [item.title, origin, directionName(item), categoryName(item.category), formatAmount(share)].join(' · ');
+      line.append(title,amount);
+      label.append(line,detail);
       const remove = action(tr('刪除'), () => {
         const index = data().entries.findIndex(record => record.id === item.id);
         if (index < 0) return;
@@ -192,6 +344,10 @@ export function mountLedger({ getState, save, exportCsv }) {
         save();
         renderTotals();
       });
+      remove.className = 'delete-record';
+      remove.title = tr('刪除') + ' · ' + item.title;
+      remove.setAttribute('aria-label', remove.title);
+      remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
       row.append(label, remove);
       columns.get(dates).append(row);
     }
@@ -349,6 +505,7 @@ export function mountLedger({ getState, save, exportCsv }) {
     controls.period.onchange();
     $('ledger-entry-heading').textContent = tr(item ? '編輯記錄' : '新增記錄');
     setStatus('');
+    showAllocation(item);
     entryDialog.showModal();
   }
   entry.onsubmit = event => {
@@ -555,7 +712,7 @@ export function mountLedger({ getState, save, exportCsv }) {
     renderTotals();
   };
   async function exportEntries(entries, shares) {
-    if (await exportCsv(ledgerCsv(entries, categoryName, shares, walletName))) {
+    if (await exportCsv(ledgerCsv(entries, categoryName, shares, walletName, currency))) {
       $('ledger-export-status').textContent = tr('已匯出記帳記錄。');
     }
   }
@@ -614,6 +771,10 @@ export function mountLedger({ getState, save, exportCsv }) {
   $('ledger-tasks').onclick = () => { panel.hidden = true; $('open-tasks').click(); };
 
   return {
+    inspect(item) {
+      this.open();
+      if (data().entries.includes(item)) item.direction === 'transfer' ? openTransfer(item) : openEntry(item);
+    },
     refresh() { if (!panel.hidden) render(); },
     open() {
       const today = dateAt();

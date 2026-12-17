@@ -1,0 +1,81 @@
+/* A single command row per section. The editor and ledger keep their own context. */
+.wide-controls header.app-bar {
+  flex-flow:row nowrap; gap:5px; min-height:44px; padding:5px 10px; flex:none;
+  overflow-x:auto; scrollbar-width:thin; white-space:nowrap;
+}
+.wide-controls header.app-bar > :not(.spacer) { flex:none; }
+.wide-controls .navigation-spacer {display:none}
+.wide-controls .main-navigation {padding:2px;gap:2px;background:var(--bg);border-radius:8px}
+.wide-controls header.app-bar button, .wide-controls .toolbar > button {
+  padding:4px 8px; min-height:30px; background:transparent; border-color:transparent; border-radius:5px;
+}
+.wide-controls :is(header.app-bar,.toolbar) button:enabled:hover,
+.wide-controls :is(header.app-bar,.toolbar) button:focus-visible {background:var(--hover)}
+.wide-controls header.app-bar button:is([aria-current=page],[aria-expanded=true]),
+.wide-controls .toolbar > button:is([aria-pressed=true],[aria-expanded=true]),
+.wide-controls header.app-bar :is(#new-task,#ledger-new,.history-back) {
+  background:var(--selected);color:var(--accent)
+}
+.wide-controls .section-zoom {border-inline:1px solid var(--border);padding-inline:4px;gap:0}
+.wide-controls .section-zoom button {padding-inline:5px}
+.wide-controls header.app-bar > .tools-trigger {border-color:var(--border);padding-inline:10px}
+.wide-controls .tools-trigger::after {content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 10px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.wide-controls .work-tools {
+  position:fixed;inset:auto 8px auto auto;top:46px;margin:0;width:min(255px,94vw);
+  padding:5px 7px; color:var(--fg);background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;box-shadow:0 10px 34px #0004;overflow:auto;white-space:normal
+}
+.tool-group {display:grid;gap:2px;padding:5px 0}
+.tool-group:not(:has(:not(strong):not([hidden]))) {display:none}
+.tool-group:not(:last-child) {border-bottom:1px solid var(--border)}
+.tool-group strong {color:var(--muted);font-size:.87em;font-weight:500;padding:2px 8px}
+.tool-group button {text-align:start;width:100%}
+.wide-controls header #task-remaining {font-size:.92em;color:var(--muted);margin-inline:auto 2px;overflow:auto;max-width:18vw;scrollbar-width:thin}
+.wide-controls .filters-toggle {margin-left:auto}
+.wide-controls .filters-toggle.has-filter::before {content:"";display:inline-block;vertical-align:middle;background:var(--accent);border-radius:50%;width:6px;height:6px;margin-right:6px}
+.wide-controls .filter-fields {padding:7px 12px;gap:6px;max-height:32vh;flex:none;overflow-y:auto}
+.wide-controls .filter-fields input[type=search] {flex:1;min-width:150px}
+.wide-controls .balance-strip, .wide-controls .ledger-actions, .wide-controls #ledger-quick, .wide-controls #ledger-pinned-balances {
+  display:flex;align-items:center;flex-flow:row nowrap;gap:6px;white-space:nowrap;
+}
+.wide-controls .balance-strip, .wide-controls .ledger-actions {
+  overflow:auto;scrollbar-width:thin;background:var(--panel);border-bottom:1px solid var(--border);
+  padding:5px 10px;flex:none;font-variant-numeric:tabular-nums
+}
+.wide-controls .balance-strip {color:var(--muted);font-size:.92em;padding-block:7px;gap:14px}
+.wide-controls .balance-strip > span:first-child {color:var(--fg)}
+.wide-controls #ledger-balance {font-weight:600;color:var(--accent)}
+.wide-controls #ledger-pinned-balances {gap:14px;color:var(--fg)}
+.wide-controls .balance-strip > :not(#ledger-pinned-balances) {flex:none}
+.wide-controls .balance-strip #ledger-pinned-balances {min-width:0;overflow-x:auto;scrollbar-width:thin}
+.wide-controls .ledger-summary:not([hidden]) {display:flex;align-items:center;gap:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.wide-controls .balance-strip > .ledger-summary {margin-left:auto;border-inline-start:1px solid var(--border);padding-inline-start:12px}
+.wide-controls .balance-strip:has(> .ledger-summary) #ledger-pinned-balances {flex:none}
+.wide-controls .balance-strip + .ledger-summary {flex:none;flex-wrap:wrap;gap:4px 16px;padding:5px 10px;font-size:.92em;border-bottom:1px solid var(--border)}
+.wide-controls #ledger-summary-toggle {padding:2px 6px;margin-inline-start:auto;color:var(--fg);background:transparent;border:none}
+.wide-controls #ledger-summary-toggle[aria-expanded=true] {color:var(--accent)}
+.wide-controls #ledger-summary-toggle[aria-expanded=true]::after {transform:rotate(225deg);margin-bottom:0}
+.wide-controls .task-day > button,.wide-controls .task-column-actions > button {padding:3px 6px;font-size:.92em}
+.wide-controls #ledger-quick button {padding:3px 9px;border-radius:6px}
+.wide-controls .toolbar {flex-flow:row nowrap;overflow-x:auto;scrollbar-width:thin;gap:2px;padding:4px 9px;flex:none}
+.wide-controls .toolbar > :is(select,button) {white-space:nowrap;flex:none;padding:3px 6px}
+.wide-controls .toolbar > select {background-color:var(--panel);border-color:var(--border)}
+.wide-controls #find-toggle {border-left:1px solid var(--border);border-radius:0;margin-left:4px;padding-left:10px}
+.wide-controls .status {padding-block:3px}
+.wide-controls .sidebar-actions {gap:5px;padding:8px}
+.wide-controls .sidebar-actions > button {padding-block:4px}
+.ledger-record .entry-details {display:grid;gap:3px;min-width:0;line-height:1.4;padding:7px 9px}
+.entry-details .amount-line {display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}
+.entry-details .amount {font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.entry-details .income {color:var(--accent)}
+.entry-details small {color:var(--muted);font-size:.9em}
+.ledger-record .delete-record {align-self:center;padding:3px;background:transparent;color:var(--muted);border-color:transparent;min-width:32px;min-height:34px}
+.ledger-record .delete-record:is(:hover,:focus-visible) {background:var(--hover);color:var(--danger)}
+.delete-record svg {vertical-align:middle}
+@media(max-width:1000px) {
+  .wide-controls header.app-bar {padding-inline:6px;gap:3px}
+  .wide-controls header.app-bar button {padding-inline:5px}
+}
+
+.task-time-summary {margin:3px 0 7px;font-size:.92em}
+.task-day > button:not(.task-card) {margin:0 4px 3px 0}

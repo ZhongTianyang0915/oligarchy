@@ -177,6 +177,30 @@ function fileHandlers(getWindow, directory) {
       if (result.filePath) await replaceFile(result.filePath, '\uFEFF' + csv);
       return Boolean(result.filePath);
     },
+    async restoreLocal() {
+      const dir=path.join(directory,'backups');
+      const names=await fs.readdir(dir).catch(error=>{if(error.code==='ENOENT')return [];throw error});
+      return names.filter(name=>/^(?:before-import|\d{4}-\d{2}-\d{2})\.sijibak$/.test(name)).sort().reverse().map(s=>s.slice(0,-8));
+    },
+    async readLocal(name) {
+      if(name==='previous'){
+        const copy=JSON.parse(await fs.readFile(path.join(directory,'notes.previous.json'),'utf8'));
+        checkBackup(copy);
+        return copy;
+      }
+      if(typeof name!=='string'||!/^(?:before-import|\d{4}-\d{2}-\d{2})$/.test(name))throw new Error('Invalid backup');
+      const archive=JSON.parse(gunzipSync(await fs.readFile(path.join(directory,'backups',name+'.sijibak')),{maxOutputLength:512*1024*1024}));
+      if(archive.format!=='siji-backup'||archive.version!==1)throw new Error('Invalid backup');
+      checkBackup(archive.state);
+      return archive.state;
+    },
+    async markdown({name,content}) {
+      if (typeof content !== 'string') throw new Error('Invalid Markdown');
+      const result = await dialog.showSaveDialog(getWindow(), {defaultPath:cleanName(name)+'.md',filters:[{name:'Markdown',extensions:['md']}]});
+      if (!result.filePath) return false;
+      await replaceFile(result.filePath, content);
+      return true;
+    },
     async exportData(state) {
       validateState(state);
       const contents = JSON.stringify({ format: 'siji-backup', version: 1, state });

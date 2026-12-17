@@ -1,3 +1,5 @@
+import { say, preferences } from './experience.js';
+import { sheet, control, el } from './tools.js';
 const $ = (id) => document.getElementById(id);
 
 export function dateAt(offset = 0, from = new Date()) {
@@ -105,6 +107,93 @@ export function mountTasks({ getState, save, button, mobile = false }) {
   let draggedLane;
   let historyDate;
   const view = $('task-view'), query = $('task-search');
+  let compact=preferences.getItem('task-hide-empty')==='1';
+  const hideEmpty=control('task-hide-empty','',()=>{
+    compact=!compact;
+    preferences.setItem('task-hide-empty',compact?'1':'0');
+    labelVisibility();render();
+  });
+  function labelVisibility(){
+    hideEmpty.textContent=compact?say('顯示空白日期','显示空白日期','Show empty dates'):say('隱藏空白日期','隐藏空白日期','Hide empty dates');
+  }
+  labelVisibility();
+  const manage=control('task-triage',say('整理逾期任務','整理逾期任务','Review overdue tasks'),()=>{
+    const d=sheet('overdue-manager',manage.textContent);
+    const today=dateAt();
+    const pending=activeTasks().filter(t=>t.type==='once'&&!t.done&&t.date&&t.date<today&&!t.categoryId)
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    if(!pending.length)d.append(el('p',say('沒有逾期任務。','没有逾期任务。','No overdue tasks.')));
+    const list=el('div','','overdue-list');
+    const selected=new Set();
+    const date=el('input');
+    date.type='date';date.min=today;date.value=today;date.required=true;
+    const move=control('overdue-move',say('重新排程','重新排期','Reschedule'),()=>apply(date.value));
+    const tomorrow=control('overdue-next',say('延至明天','延至明天','Move to tomorrow'),()=>apply(dateAt(1)));
+    const cancel=control('overdue-cancel',say('取消所選任務','取消所选任务','Cancel selected tasks'),()=>{
+      if(window.confirm(say('刪除選取的逾期任務？歷史紀錄會保留。','删除所选逾期任务？历史记录会保留。','Remove selected overdue tasks? Their history will be kept.')))apply(null);
+    });
+    function enable(){for(const b of [move,tomorrow,cancel])b.disabled=!selected.size}
+    function apply(day){
+      if(day!==null&&day!==dateAt(1)&&!date.reportValidity())return;
+      captureOverdue(today);
+      for(const task of selected){
+        const tasks=activeTasks();
+        if(!tasks.includes(task)||task.done||task.date>=dateAt()||!task.date)continue;
+        if(day===null)tasks.splice(tasks.indexOf(task),1);
+        else {
+          task.originalDate??=task.date;
+          (task.dateChanges??=[]).push(task.date);
+          task.order=nextTaskOrder(task,day);
+          task.date=day;
+        }
+      }
+      d.close();save();render(day||undefined);
+    }
+    for(const task of pending){
+      const line=el('label'),box=el('input');
+      box.type='checkbox';box.onchange=()=>{if(box.checked)selected.add(task);else selected.delete(task);enable()};
+      line.append(box,el('span',task.title),el('small',task.date));
+      list.append(line);
+    }
+    enable();
+    if(pending.length) {
+      const actions=el('div','','dialog-actions');
+      const dateRow=el('label',say('新日期','新日期','New date'));
+      dateRow.append(date);
+      actions.append(dateRow,move,tomorrow,cancel);
+      d.append(list,actions);
+    }
+    d.showModal();
+  });
+  panel.append(hideEmpty,manage);
+  const quickDrafts = new Map();
+  function inlineTask(day) {
+    const input = document.createElement('input');
+    input.className = 'quick-task';
+    input.placeholder = tr('＋ 快速新增任務');
+    input.setAttribute('aria-label', day + ' · ' + input.placeholder);
+    input.enterKeyHint = 'done';
+    input.maxLength = $('task-name').maxLength > 0 ? $('task-name').maxLength : 500;
+    input.value = quickDrafts.get(day) || '';
+    input.oninput = () => quickDrafts.set(day,input.value);
+    input.onkeydown = event => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') { input.value=''; quickDrafts.delete(day); input.blur(); return; }
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const title = input.value.trim();
+      if (!title || event.repeat) return;
+      const task = {id:crypto.randomUUID(), title, type:'once', days:{}, date:day, description:''};
+      captureOverdue(dateAt());
+      task.order = nextTaskOrder(task,day);
+      activeTasks().push(task);
+      quickDrafts.delete(day);
+      save();
+      render(day);
+      view.querySelector('[data-date="'+day+'"] .quick-task')?.focus({preventScroll:true});
+    };
+    return input;
+  }
   const cardEntries = new WeakMap();
   let futureDays = 10;
   let repeatWindow = 30;
@@ -433,7 +522,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.checked = entry.done;
-    check.setAttribute('aria-label', '完成 ' + task.title + (entry.date ? ' ' + entry.date : ''));
+    check.setAttribute('aria-label', tr('完成 ') + task.title + (entry.date ? ' ' + entry.date : ''));
     check.onchange = () => {
       const today = dateAt();
       captureOverdue(today);
@@ -539,9 +628,19 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     summary.className = 'task-time-summary';
     const total = entries.reduce((sum, { task }) => sum + (task.minutes ?? 0), 0);
     const budget = date ? getState().taskBudgets?.[date] : undefined;
-    summary.textContent = entries.length + tr(' 項 · 任務合計 ') + minutesLabel(total) +
-      (Number.isInteger(budget) ? tr(' · 可用 ') + minutesLabel(budget) + ' · ' +
-        tr(total > budget ? '超出 ' : '剩余 ') + minutesLabel(Math.abs(budget - total)) : date ? tr(' · 可用時長未設置') : '');
+    const count = locale === 'en' && entries.length === 1 ? '1 task' : tr('計數：任務', { n:entries.length });
+    const estimate = entries.some(({task}) => Number.isInteger(task.minutes)) ? ' · ' + tr('任務合計') + ' ' + minutesLabel(total) : '';
+    summary.textContent = count + estimate + (Number.isInteger(budget) ? tr(' · 可用 ') + minutesLabel(budget) + ' · ' +
+      tr(total > budget ? '超出 ' : '剩余 ') + minutesLabel(Math.abs(budget - total)) : '');
+    if (Number.isInteger(budget) && budget > 0) {
+      const bar = document.createElement('progress');
+      bar.max = budget;
+      bar.value = Math.min(total, budget);
+      bar.className = 'load-bar' + (total > budget ? ' over' : '');
+      bar.setAttribute('aria-label',summary.textContent);
+      bar.title = summary.textContent;
+      summary.append(bar);
+    }
     section.append(summary);
     if (date) section.append(button('可用時長', () => {
       const input = $('task-budget-minutes');
@@ -579,6 +678,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     section.classList.add('task-board-column');
     for (const { task, entry } of sorted) cards.append(card(task, entry, label));
     section.append(cards);
+    if (allowDrop && date && !history) section.append(inlineTask(date));
     if (allowDrop) {
       const acceptsDrop = () => dragged && (lane === 'routine' ?
         dragged.task.type === 'routine' && section.contains(dragged.row) : dragged.task.type !== 'routine');
@@ -850,6 +950,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
           dayEntries.push(...taskOccurrences(task, day, day).map(entry => ({ task, entry })));
         }
       }
+      if(compact && mode!=='day' && !quickDrafts.has(day) && !dayEntries.some(({task})=>!task.categoryId && task.type!=='routine'))continue;
       const section = column(dateLabel(day) + (day === today ? ' · ' + tr('今天') : ''), day, dayEntries,
         true, 'immediate', undefined, dayEntries.filter(({ task }) => !task.categoryId && task.type !== 'routine'));
       view.append(section);
@@ -883,7 +984,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
       $('task-start').disabled = defaults.type === 'once';
     }
     $('task-end').disabled = false;
-    $('task-original-date').textContent = task?.originalDate ? '原計劃日期 ' + task.originalDate : '';
+    $('task-original-date').textContent = task?.originalDate ? tr('原計劃日期 ') + task.originalDate : '';
     const stop = $('stop-repeat');
     const remove = $('task-delete');
     remove.hidden = !task || (task.type !== 'once' && !entry);
@@ -916,7 +1017,7 @@ export function mountTasks({ getState, save, button, mobile = false }) {
       const first = $('task-start').value || (type === 'once' ? null : dateAt());
       const last = $('task-end').value || null;
       if ((type === 'period' && !last) || ((type === 'period' || type === 'routine') && last && last < first && last !== task?.end)) {
-        window.alert('請選擇不早于開始日的結束日期。');
+        window.alert(tr('請選擇不早于開始日的結束日期。'));
         return;
       }
       const item = task ?? { id: crypto.randomUUID(), type, days: {} };
@@ -1131,7 +1232,12 @@ export function mountTasks({ getState, save, button, mobile = false }) {
     if (!panel.hidden && renderedDay !== day) render();
     else if (getState() && !Object.hasOwn(getState().taskDailySnapshots ?? {}, day)) recordDailyTasks(day);
   }, 30000);
-  return { open, close, recordDailyTasks, isOpen: () => !panel.hidden };
+  function inspect(task) {
+    if (!activeTasks().includes(task)) return;
+    open();
+    showTask(task);
+  }
+  return { open, close, inspect, recordDailyTasks, isOpen: () => !panel.hidden };
 }
 import { locale, tr } from './i18n.js';
 

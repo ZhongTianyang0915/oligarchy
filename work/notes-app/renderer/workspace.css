@@ -1,0 +1,96 @@
+/* One background and the same rain layer beneath each Matrix view. */
+:root[data-theme=matrix] :is(#task-panel,#ledger-panel) {
+  isolation:isolate;
+  --float-line:color-mix(in srgb,var(--accent) 14%,var(--border));
+  --float-glow:color-mix(in srgb,var(--accent) 4%,transparent);
+  background:var(--bg);
+}
+:root[data-theme=matrix] :is(#task-view,#ledger-records) {background:transparent;gap:14px;padding:14px;align-items:start}
+:root[data-theme=matrix] :is(#task-view,#ledger-records) .task-day {
+  background:transparent; border:1px solid var(--float-line);border-radius:11px;
+  padding:12px; box-shadow:0 6px 16px #0003, inset 0 1px 0 var(--float-glow);
+  transition:border-color 130ms,box-shadow 130ms
+}
+:root[data-theme=matrix] :is(#task-view,#ledger-records) .task-day:is(:hover,:focus-within,.task-lane-target) {
+  border-color:color-mix(in srgb,var(--accent) 46%,var(--border));box-shadow:0 3px 21px var(--float-glow)
+}
+:root[data-theme=matrix] .task-day h3 {font-size:1.08em;line-height:1.4;font-weight:600;margin-block:0 6px}
+:root[data-theme=matrix] .task-day :is(button,.task-quick-trigger,.quick-task) {
+  background:transparent;border-color:var(--border);border-radius:6px
+}
+:root[data-theme=matrix] .task-day :is(.task-card button,.delete-record,.entry-details) {border-color:transparent}
+:root[data-theme=matrix] .task-day .task-card,
+:root[data-theme=matrix] .task-day .ledger-record {border-top:1px solid color-mix(in srgb,var(--border) 66%,transparent)}
+:root[data-theme=matrix] .task-day .task-card button {padding-inline:5px}
+:root[data-theme=matrix] .task-day button:enabled:is(:hover,:focus-visible) {background:var(--float-glow);border-color:var(--float-line)}
+:root[data-theme=matrix] :is(.task-day .task-duration,.entry-details small,.task-time-summary) {color:var(--muted)}
+:root[data-theme=matrix] :is(.balance-strip,.ledger-actions,.app-bar,.toolbar,.status) {background:color-mix(in srgb,var(--bg) 98%,var(--fg))}
+:root[data-theme=matrix] .task-day .task-card-list:not(:empty) {margin-top:8px}
+.task-day .quick-task {width:100%;padding:6px 7px;margin-top:8px;background:transparent;border:1px dashed var(--border);color:var(--fg)}
+.quick-task::placeholder {color:var(--muted)}
+.load-bar {appearance:none;display:block;width:100%;height:4px;border:0;margin:8px 0 12px}
+.load-bar::-webkit-progress-bar {border-radius:8px;background:var(--border)}
+.load-bar::-webkit-progress-value {border-radius:8px;background:var(--accent)}
+.load-bar.over::-webkit-progress-value {background:var(--danger)}
+.ledger-record .entry-details .amount {text-align:right;margin-left:auto}
+.entry-details .kind-transfer {color:var(--accent)}
+#ledger-privacy {border:0;background:transparent;color:var(--muted);font-size:.9em;padding:3px 6px;margin-left:4px}
+#ledger-privacy:hover {background:var(--hover)}
+#allocation {display:grid;gap:4px;background:var(--bg);border:1px solid var(--border);padding:10px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+#allocation div {display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
+#allocation strong {color:var(--fg)}
+body:has(#ledger-panel.amounts-off) dialog[id^=ledger-] input[name=amount] {-webkit-text-security:disc}
+#settings-dialog {width:min(760px,95vw);max-height:92dvh;padding:0;overflow:hidden;border-radius:13px}
+#settings-dialog > form {display:flex;flex-direction:column;max-height:90dvh}
+#settings-dialog > form > h2 {margin:0;padding:16px 20px;font-size:1.28em;border-bottom:1px solid var(--border)}
+#settings-dialog > form > .dialog-actions {padding:12px 18px;border-top:1px solid var(--border);margin:0}
+#settings-error {color:var(--danger);padding-inline:16px}
+#settings-error:empty {display:none}
+.settings-layout {display:grid;grid-template-columns:minmax(116px,25%) 1fr;min-height:0;flex:auto}
+.settings-tabs {background:var(--bg);padding:10px;display:flex;flex-direction:column;gap:3px;overflow:auto}
+.settings-tabs button {border-color:transparent;text-align:left;padding:9px 10px;background:transparent;white-space:nowrap}
+.settings-tabs button:is(:hover,:focus-visible) {background:var(--hover)}
+.settings-tabs button[aria-pressed=true] {color:var(--accent);background:var(--selected)}
+.settings-content {height:min(450px,56dvh);overflow:auto;padding:16px 20px;min-width:0}
+.settings-content h3 {margin:0 0 15px;font-size:1.1em}
+#settings-dialog .settings-general {grid-template-columns:minmax(0,auto) minmax(0,1fr)}
+#settings-dialog .settings-general input:not([type=checkbox],[type=color]) {min-width:0;max-width:100%}
+.settings-content section > button {display:block;text-align:left;width:100%;padding:9px 11px;margin-block:8px}
+.settings-content p,.settings-content small {color:var(--muted);line-height:1.6}
+.settings-content fieldset {min-width:0}
+#command-dialog {margin:10dvh auto 0;width:min(570px,94vw);max-height:78dvh;padding:8px;overflow:hidden;border-radius:14px;box-shadow:0 20px 54px #0006}
+#command-dialog::backdrop {background:#07090e82;backdrop-filter:blur(2px)}
+#command-dialog header {display:flex;align-items:center;gap:6px;padding:4px}
+#command-query {flex:1;min-width:0;padding:10px}
+#command-list {max-height:57dvh;overflow:auto;padding:3px}
+#command-list button {display:grid;grid-template-columns:1fr auto;width:100%;border:0;background:transparent;text-align:start;padding:9px 12px;gap:4px 8px;overflow-wrap:anywhere}
+#command-list button[aria-selected=true] {background:var(--selected);color:var(--accent)}
+#command-list small {color:var(--muted);font-size:.88em;align-self:center}
+.command-note {display:block;margin:6px;color:var(--muted)}
+#route-status button {padding:1px 6px;border:none;background:transparent;color:var(--accent);text-align:left}
+#route-status button:hover {text-decoration:underline}
+#sync-state {display:flex;align-items:center;gap:6px;padding:2px 6px;font-size:.87em;color:var(--muted);border:0;background:transparent}
+#sync-state::before {content:'';width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
+#sync-state[data-status=ok]::before {background:var(--accent)}
+#sync-state[data-status=error],#sync-state[data-status=conflict] {color:var(--danger)}
+.readout {display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border)}
+.readout .status {border:0;min-width:0;overflow-wrap:anywhere}
+#sync-state {white-space:nowrap;flex-shrink:0}
+.readout .status,#sync-state {min-height:24px}
+.focus-mode > :is(.notes-app-bar,#bookmark-bar),.focus-mode .workspace > :is(#sidebar,#sidebar-resize,#outline-panel,#extra-panes),.focus-mode .document > :is(.toolbar,.readout) {display:none!important}
+#leave-focus {position:fixed;z-index:9;right:18px;bottom:12px;background:var(--bg);color:var(--muted);font-size:.85em;border-radius:20px;opacity:.7}
+#leave-focus:hover {opacity:1}
+#privacy-copy,#terms-content {white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;color:var(--fg);user-select:text}
+@media(max-width:610px) {
+ .settings-layout {display:flex;flex-direction:column}
+ .settings-tabs {flex-direction:row;flex:none;padding:5px}
+ .settings-tabs button {padding:6px}
+ .settings-content {padding:12px;flex:auto;height:min(46dvh,380px)}
+ #settings-dialog .settings-general {display:flex;flex-direction:column;align-items:stretch}
+ #settings-dialog .settings-general > label {display:flex;flex-wrap:wrap;justify-content:space-between}
+ #settings-dialog .settings-general select {max-width:100%}
+ #command-dialog {margin-top:4dvh}
+ #sync-state {font-size:.8em}
+ #sync-state[data-status=ok] {max-width:43vw;overflow:hidden}
+}
+@media(prefers-reduced-motion:reduce){.task-day {transition:none!important}}

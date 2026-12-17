@@ -53,7 +53,7 @@ async function launch(executablePath, dataDirectory) {
     const page = context.pages()[0] || await context.waitForEvent('page');
     page.setDefaultTimeout(8_000);
     await page.locator('#today').waitFor();
-    await editorFields(page).first().waitFor();
+    await page.locator('#first-language-dialog[open], #recover-start[open], #editor [contenteditable=true]').first().waitFor();
     return {
       page,
       async close() {
@@ -127,6 +127,7 @@ async function testEditing(page) {
   await page.locator('#find-input').fill('關鍵詞');
   await page.waitForFunction(() => document.querySelector('#find-count').textContent.includes('1'));
   await page.locator('#settings').click();
+  await page.locator('#options-tab-appearance').click();
   await page.locator('#theme').selectOption('light');
   await page.locator('#settings-dialog button[value="cancel"]').click();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
@@ -155,7 +156,7 @@ async function smoke() {
     const executable = await executableFor(stage);
     running = await launch(executable, dataDirectory);
     await running.page.locator('#first-language-dialog button[value="zh-TW"]').click();
-    await running.page.locator('#tutorial').getByRole('button', { name: '退出教程' }).click();
+    await running.page.locator('#welcome-start').click();
     await testEditing(running.page);
     await running.close();
     running = undefined;
@@ -172,7 +173,8 @@ async function smoke() {
   }
 }
 
-smoke().catch((error) => {
+module.exports = {launch};
+if (require.main === module) smoke().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

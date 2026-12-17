@@ -1027,7 +1027,7 @@ export function createEditor({ container, root, toolbar, onChange, onTime, onFol
       toolbar.append(select);
     }
     addSelect('字號', 'fontSize', Object.entries(fontSizes).map(([number, size]) => [size, number]));
-    addSelect('段落', 'heading', [['正文', 0], ...[1, 2, 3, 4, 5, 6].map(level => ['標題 ' + level, level])], Number);
+    addSelect('段落', 'heading', [['正文', 0], ...[1, 2, 3, 4, 5, 6].map(level => [tr('標題 {n}', {n:level}), level])], Number);
     addFormatBrush();
   }
 

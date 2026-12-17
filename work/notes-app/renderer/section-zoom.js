@@ -1,12 +1,13 @@
+import { preferences } from './experience.js';
 import { tr } from './i18n.js';
 export function mountSectionZoom() {
   const current = () => !document.getElementById('task-panel').hidden ? 'tasks' : !document.getElementById('ledger-panel').hidden ? 'ledger' : 'notes';
   const controls = [];
   let last;
-  const load = section => { const value = Number(localStorage.getItem('guazheng-zoom-' + section) ?? localStorage.getItem('guazheng-window-zoom')); return value >= 50 && value <= 200 ? value : 100; };
+  const load = section => { const value = Number(preferences.getItem('guazheng-zoom-' + section) ?? preferences.getItem('guazheng-window-zoom')); return value >= 50 && value <= 200 ? value : 100; };
   function apply(value, save = false) {
     const section = current(); value = Math.max(50, Math.min(200, value));
-    if (save) localStorage.setItem('guazheng-zoom-' + section, value);
+    if (save) preferences.setItem('guazheng-zoom-' + section, value);
     if (last !== section + value) {
       if (window.notesAPI?.zoom) window.notesAPI.zoom(value);
       else { document.body.style.zoom = value / 100; document.body.style.height = 'calc(100dvh / ' + value / 100 + ')'; }

@@ -22,6 +22,24 @@ import java.util.Locale;
 @CapacitorPlugin(name = "OfflineFiles")
 public class OfflineFiles extends Plugin {
     @PluginMethod
+    public void about(PluginCall call) {
+        String action = call.getString("action");
+        JSObject result = new JSObject();
+        if ("version".equals(action)) {
+            result.put("value", "Android · " + BuildConfig.VERSION_NAME);
+        } else if ("project".equals(action) || "issues".equals(action) || "releases".equals(action)) {
+            String url = "https://github.com/ZhongTianyang0915/oligarchy" + ("releases".equals(action) ? "/releases" : "issues".equals(action) ? "/issues/new" : "");
+            try {
+                getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (android.content.ActivityNotFoundException ex) {
+                call.reject("No browser available");
+                return;
+            }
+        }
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void syncAccount(PluginCall call) {
         try {
             android.content.SharedPreferences prefs = getContext().getSharedPreferences("sync-vault", 0);

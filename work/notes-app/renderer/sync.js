@@ -34,7 +34,16 @@ function equal(a, b) {
 }
 
 export function mergeSnapshots(base, local, remote, preference) {
-  const conflicts = [];
+  const conflicts = [],details=[];
+  function resolve(path,here,there) {
+    const i=conflicts.length, label=path.join(' / ');
+    conflicts.push(label);
+    const text=path.at(-1)==='html' && typeof here==='string' && typeof there==='string';
+    details.push({path:label,local:here,remote:there,text});
+    const pick=Array.isArray(preference)?preference[i]:preference;
+    if(text && pick==='both')return here+'<br>'+there;
+    return pick==='remote'?there:here;
+  }
   function merge(previous, here, there, path) {
     if (equal(here, there) || equal(there, previous)) return here;
     if (equal(here, previous)) return there;
@@ -70,8 +79,7 @@ export function mergeSnapshots(base, local, remote, preference) {
       return ids.map(id => items.get(id));
     }
     if (object(here) && object(there) && (here.direction === 'transfer' || there.direction === 'transfer')) {
-      conflicts.push(path.join(' / '));
-      return preference === 'remote' ? there : here;
+      return resolve(path,here,there);
     }
     if (object(here) && object(there) && (previous === undefined || object(previous))) {
       const entries = [];
@@ -81,10 +89,9 @@ export function mergeSnapshots(base, local, remote, preference) {
       }
       return Object.fromEntries(entries);
     }
-    conflicts.push(path.join(' / '));
-    return preference === 'remote' ? there : here;
+    return resolve(path,here,there);
   }
-  return { data: merge(base, local, remote, []), conflicts };
+  return { data: merge(base, local, remote, []), conflicts, details };
 }
 
 export function sameSnapshot(a, b) { return equal(a, b); }
@@ -178,24 +185,27 @@ export async function exchange(request, fetcher = fetch) {
   const origin = syncProject(request.project);
   if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(request.key)) throw new Error('請使用 Supabase publishable key。');
   const endpoints = {
+    test: '/auth/v1/settings',
     login: '/auth/v1/token?grant_type=password',
     refresh: '/auth/v1/token?grant_type=refresh_token',
     read: '/rest/v1/guazheng_sync?select=revision,payload&limit=1',
     write: '/rest/v1/rpc/guazheng_sync_write'
   };
   if (!Object.hasOwn(endpoints, request.action)) throw new Error('無效的同步操作。');
+  const get=request.action==='test'||request.action==='read';
   const response = await fetcher(origin + endpoints[request.action], {
-    method: request.action === 'read' ? 'GET' : 'POST',
+    method: get ? 'GET' : 'POST',
     headers: {
       apikey: request.key,
       'Content-Type': 'application/json',
       ...(request.token ? { Authorization: 'Bearer ' + request.token } : {})
     },
-    body: request.action === 'read' ? undefined : JSON.stringify(request.body),
+    body: get ? undefined : JSON.stringify(request.body),
     redirect: 'error',
     signal: AbortSignal.timeout(20000)
   });
   if (!response.ok) throw new Error('同步服務回應錯誤（HTTP ' + response.status + '）。');
+  if(request.action==='test')return true;
   return response.json();
 }
 
@@ -207,8 +217,9 @@ export async function reconcile({ read, write, local, base, choose, apply }) {
     const remote = row ? validateSnapshot(row.payload) : snapshot({ notes: [] });
     let result = mergeSnapshots(base ?? snapshot({ notes: [] }), before, remote);
     if (result.conflicts.length) {
-      const decision = await choose(result.conflicts);
+      const decision = await choose(result.conflicts,result.details);
       if (!decision) return false;
+      if(Array.isArray(decision)&&(decision.length!==result.details.length||result.details.some(({text},i)=>!['local','remote',...(text?['both']:[])].includes(decision[i]))))return false;
       result = mergeSnapshots(base ?? snapshot({ notes: [] }), before, remote, decision);
     }
     validateSnapshot(result.data);

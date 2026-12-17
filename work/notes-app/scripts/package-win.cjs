@@ -44,6 +44,11 @@ async function packageWindows() {
     for (const item of runtimeFiles) {
       await fs.cp(path.join(project, item), path.join(app, item), { recursive: true });
     }
+    // Keep Electron's bundled license intact.
+    for (const doc of ['LICENSE','NOTICE','PRIVACY.md']) {
+      const dest = doc === 'LICENSE' ? 'Oligarchy-LICENSE.txt' : doc;
+      await fs.copyFile(path.resolve(project, '../..', doc), path.join(bundle, dest));
+    }
     if (trial) {
       await fs.writeFile(path.join(app, 'trial-profile'), '');
       await fs.writeFile(path.join(app, 'renderer', 'matrix.js'), 'export function installMatrix() { return false; }\n');

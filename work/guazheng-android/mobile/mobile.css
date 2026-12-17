@@ -16,3 +16,45 @@ dialog input, dialog select, dialog textarea { min-width: 0; max-width: 100%; }
 #sidebar-resize { width: 14px; }
 #tutorial { max-height: 36dvh; }
 body:has(#task-panel:not([hidden])) > #tutorial { bottom: 8px; }
+
+.phone header.app-bar {
+  flex-flow:column nowrap; align-items:stretch; gap:4px; padding:5px 6px;
+  max-height:55dvh; overflow:auto; flex:none;
+}
+.phone .navigation-spacer,.phone .spacer {display:none}
+.phone-top,.phone-actions,.phone-balances,.phone #ledger-quick {
+  display:flex; flex-flow:row nowrap; gap:4px; align-items:center; overflow-x:auto;
+  scrollbar-width:thin; flex:none; white-space:nowrap;
+}
+.phone-top > *, .phone-actions > *, .phone-balances > *, .phone #ledger-quick > * {flex:none}
+.phone .main-navigation {flex:1 0 auto; padding:2px; gap:1px}
+.phone .main-navigation button {flex:1; background-color:transparent; border:0}
+.phone .main-navigation button[aria-current=page] {background-color:var(--selected)}
+.phone .phone-top button {padding-inline:clamp(4px,1.65vw,10px)}
+.phone .phone-actions button {flex:1 0 auto; padding-inline:6px}
+.phone #task-prev,.phone #task-next {flex:0 0 34px}
+.phone .phone-actions [aria-expanded=true] {border-color:var(--accent);color:var(--accent)}
+.phone .phone-drawer {display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-height:31dvh;overflow:auto;flex:none;padding:6px 1px}
+.phone .phone-drawer > :is(button,input,select,label) { flex:1 1 auto;min-width:0;max-width:100% }
+.phone .phone-drawer.app-bar {padding:8px}
+.phone .phone-drawer output {font-size:.95em;color:var(--muted)}
+.phone #ledger-pinned-balances {flex-wrap:nowrap;align-items:center;gap:14px}
+.phone .phone-balances {padding:2px;gap:14px;font-size:.94em;font-variant-numeric:tabular-nums}
+.phone #ledger-balance {font-weight:600;color:var(--accent)}
+.phone .ledger-actions {padding:4px 6px;flex:none}
+.phone #ledger-quick {max-width:100%;gap:6px}
+.phone #ledger-quick:empty {display:none}
+.phone #ledger-quick button {min-height:34px;padding-inline:10px}
+.phone .toolbar {flex-wrap:nowrap;overflow:auto;padding:4px 6px;flex:none}
+.phone .toolbar > button {flex-shrink:0;white-space:nowrap}
+.phone :is(#task-view,#ledger-records) {padding:7px}
+.phone .demo-banner {gap:4px;padding:4px 6px;font-size:.85em}
+@media(max-width:430px) {
+  .phone header.app-bar .phone-top button {padding-inline:4px}
+  .phone .phone-top {gap:3px}
+  .phone .section-zoom {gap:1px}
+}
+
+@media(max-width:378px) {
+  .phone header.app-bar .phone-top button {font-size:.94em;padding-inline:3px}
+}

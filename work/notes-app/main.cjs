@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, screen, session, Tray, nativeImage, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, screen, session, shell, Tray, nativeImage, safeStorage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -151,7 +151,7 @@ if (!app.requestSingleInstanceLock()) {
 
   ipcMain.handle('notes:load', async (event) => {
     if (!isAppFrame(event)) throw new Error('無法驗證筆記窗口。');
-    const state = await store.load(); await files.mirrorAssets(state?.assets); return state;
+    const state = await store.load(true); await files.mirrorAssets(state?.assets); return state;
   });
   ipcMain.handle('notes:sync-account', (event, operation, value) => {
     if (!isAppFrame(event)) throw new Error('Invalid sync account source');
@@ -164,6 +164,22 @@ if (!app.requestSingleInstanceLock()) {
     const temporary = file + '.tmp'; fs.writeFileSync(temporary, encrypted); fs.renameSync(temporary, file); return true;
   });
   ipcMain.handle('notes:is-trial', (event) => isAppFrame(event) && trial);
+  ipcMain.handle('notes:about', async (event, action) => {
+    if (!isAppFrame(event)) return;
+    if (action === 'version') return (process.platform === 'win32' ? 'Windows' : process.platform) + ' · ' + app.getVersion();
+    if (action === 'latest') {
+      const reply=await session.fromPartition('oligarchy-releases',{cache:false}).fetch(
+        'https://api.github.com/repos/ZhongTianyang0915/oligarchy/releases/latest',
+        {credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)});
+      if(!reply.ok)throw Error('GitHub unavailable');
+      return (await reply.json()).tag_name;
+    }
+    if (action === 'issues') return shell.openExternal('https://github.com/ZhongTianyang0915/oligarchy/issues/new');
+    if (action === 'project' || action === 'releases') {
+      const project = 'https://github.com/ZhongTianyang0915/oligarchy';
+      return shell.openExternal(project + (action === 'releases' ? '/releases' : ''));
+    }
+  });
   ipcMain.handle('notes:sync-request', async (event, request) => {
     if (!isAppFrame(event)) throw new Error('無效的同步來源。');
     const { exchange } = await import('./renderer/sync.js');
@@ -191,9 +207,9 @@ if (!app.requestSingleInstanceLock()) {
       { label: quit, click: () => { quitRequested = true; window?.close(); } },
     ]));
   });
-  ipcMain.handle('notes:save', async (event, state) => {
+  ipcMain.handle('notes:save', async (event, state, reason) => {
     if (!isAppFrame(event) || closing) throw new Error('無法儲存筆記。');
-    await files.mirrorAssets(state.assets); return store.save(state);
+    await files.mirrorAssets(state.assets); return store.save(state, reason);
   });
   ipcMain.on('notes:close-ready', (event) => {
     if (isAppFrame(event)) void closeWindow();

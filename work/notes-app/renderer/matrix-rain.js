@@ -1,3 +1,4 @@
+import { preferences } from './experience.js';
 import { tr } from './i18n.js';
 
 const symbols = '0123456789ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉ+/<>:';
@@ -19,14 +20,14 @@ function mountMatrixRain(workspace) {
   controls.className = 'matrix-rain-settings';
   const enabledInput = document.createElement('input');
   enabledInput.type = 'checkbox';
-  enabledInput.checked = localStorage.getItem('matrix-rain-enabled') !== '0';
+  enabledInput.checked = preferences.getItem('matrix-rain-enabled') !== '0';
   const enabledLabel = document.createElement('label');
   enabledLabel.append(enabledInput, ' ' + tr('顯示 Matrix 字元雨'));
   const density = document.createElement('input');
   density.type = 'range';
   density.min = '1';
   density.max = '5';
-  density.value = /^[1-5]$/.test(localStorage.getItem('matrix-rain-density')) ? localStorage.getItem('matrix-rain-density') : '4';
+  density.value = /^[1-5]$/.test(preferences.getItem('matrix-rain-density')) ? preferences.getItem('matrix-rain-density') : '4';
   density.disabled = !enabledInput.checked;
   const densityLabel = document.createElement('label');
   const densityValue = document.createElement('output');
@@ -78,8 +79,12 @@ function mountMatrixRain(workspace) {
   }
 
   function update() {
-    const enabled = enabledInput.checked && root.dataset.theme === 'matrix' && !document.hidden && !motion.matches &&
-      overlays.every(panel => panel.hidden);
+    const host = overlays.find(panel => !panel.hidden) || workspace;
+    if (canvas.parentElement !== host) {
+      host.prepend(canvas);
+      if (!canvas.hidden) resize();
+    }
+    const enabled = enabledInput.checked && root.dataset.theme === 'matrix' && !document.hidden && !motion.matches;
     if (enabled === !canvas.hidden) return;
     canvas.hidden = !enabled;
     if (enabled) {
@@ -92,16 +97,16 @@ function mountMatrixRain(workspace) {
   const observer = new MutationObserver(update);
   observer.observe(root, { attributeFilter: ['data-theme'] });
   for (const panel of overlays) observer.observe(panel, { attributeFilter: ['hidden'] });
-  new ResizeObserver(resize).observe(workspace);
+  new ResizeObserver(resize).observe(canvas);
   document.addEventListener('visibilitychange', update);
   motion.addEventListener('change', update);
   enabledInput.onchange = () => {
-    localStorage.setItem('matrix-rain-enabled', enabledInput.checked ? '1' : '0');
+    preferences.setItem('matrix-rain-enabled', enabledInput.checked ? '1' : '0');
     density.disabled = !enabledInput.checked;
     update();
   };
   density.oninput = () => {
-    localStorage.setItem('matrix-rain-density', density.value);
+    preferences.setItem('matrix-rain-density', density.value);
     densityValue.value = density.value;
     resize();
   };

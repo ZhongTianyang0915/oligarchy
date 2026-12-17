@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 import { exchange } from './sync.js';
 
 const maxAssetBytes = 30 * 1024 * 1024;
@@ -18,8 +19,8 @@ async function syncFetch(url, options) {
       disableRedirects: true,
     });
   } catch (error) {
-    const reason = error?.message || '連線失敗';
-    throw new Error('手機無法連線至 Supabase（' + reason + '）。');
+    const reason = error?.message || tr('連線失敗');
+    throw new Error(tr('手機無法連線至 Supabase（{reason}）。',{reason}));
   }
   return {
     ok: response.status >= 200 && response.status < 300,
@@ -146,6 +147,12 @@ async function file(action, value) {
     }
     case 'exportLedger':
       return writeFile('記帳.csv', new Blob(['\uFEFF', value], { type: 'text/csv;charset=utf-8' }));
+    case 'markdown': return writeFile(value.name.replace(/[^\p{L}\p{N} ._-]/gu,'_').slice(0,90)+'.md',new Blob([value.content],{type:'text/markdown'}));
+    case 'restoreLocal': {
+      const keys = (await store('readonly',records=>records.getAllKeys())).filter(key => String(key).startsWith('backup/')).sort().reverse();
+      return keys;
+    }
+    case 'readLocal': return /^backup\/(?:before-import|\d{4}-\d{2}-\d{2})$/.test(value) ? store('readonly',records=>records.get(value)) : null;
     case 'exportData': {
       const raw = new Blob([JSON.stringify({ format: 'siji-backup', version: 1, state: value })]);
       if (raw.size > maxBackupBytes) throw new Error('備份資料超過 128 MB。');
@@ -168,10 +175,72 @@ async function mirrorAttachments(state) {
   }
 }
 let closeRequest, closeComplete;
+async function saveLocal(state,reason) {
+  await mirrorAttachments(state);
+  if(reason==='recover'){
+    validateBackup(state);
+    await store('readwrite',records=>{
+      const previous=records.get('current');
+      previous.onsuccess=()=>{
+        if(previous.result!=null)records.put(previous.result,'damaged/'+Date.now());
+        records.put(state,'current');
+      };
+      return records.count();
+    });
+    return;
+  }
+  const now=new Date();
+  const day='backup/'+new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  try {
+    return await store('readwrite',records=>{
+      const keys=records.getAllKeys();
+      keys.onsuccess=()=>{
+        if (keys.result.includes(day) && reason!=='import') {
+          records.put(state,'current');
+          return;
+        }
+        const previous=records.get('current');
+        previous.onsuccess=()=>{
+          if (previous.result && (reason==='import'||JSON.stringify(previous.result)!==JSON.stringify(state))) {
+            const {syncCheckpoint,...copy}=previous.result;
+            if (reason==='import') records.put(copy,'backup/before-import');
+            if (!keys.result.includes(day)) {
+              records.put(copy,day);
+              for (const key of keys.result.filter(k=>/^backup\/\d/.test(k)).sort().reverse().slice(6)) records.delete(key);
+            }
+          }
+          records.put(state,'current');
+        };
+      };
+      // Return a request with no data so the caller never receives the key list.
+      return records.count();
+    });
+  } catch(error) {
+    if(reason==='import') throw error;
+    await store('readwrite',records=>records.put(state,'current'));
+    return {backupWarning:true};
+  }
+}
 window.notesAPI = {
   mobile: true,
-  load: async () => { const state = await store('readonly', records => records.get('current')) ?? null; await mirrorAttachments(state); return state; },
-  save: async state => { await mirrorAttachments(state); return store('readwrite', records => records.put(state, 'current')); },
+  about: async action => {
+    if(action!=='latest')return (await window.Capacitor.Plugins.OfflineFiles.about({ action })).value;
+    const result=await window.Capacitor.Plugins.CapacitorHttp.request({
+      url:'https://api.github.com/repos/ZhongTianyang0915/oligarchy/releases/latest',
+      method:'GET',disableRedirects:true,connectTimeout:12000,readTimeout:12000
+    });
+    return result.data?.tag_name;
+  },
+  load: async () => {
+    const state = await store('readonly', records => records.get('current')) ?? null;
+    if(state!==null) {
+      if(state?.schemaVersion>1)throw Error('Unsupported data version');
+      try { validateBackup(state) } catch { return {recoveryRequired:true} }
+    }else if((await store('readonly',records=>records.getAllKeys())).some(k=>String(k).startsWith('backup/')))return {recoveryRequired:true};
+    await mirrorAttachments(state);
+    return state;
+  },
+  save: saveLocal,
   syncAccount: async (operation, value) => {
     const safe = value ? { project: value.project, key: value.key, id: value.id, email: value.email, session: { refresh_token: value.session.refresh_token } } : undefined;
     const result = await window.Capacitor.Plugins.OfflineFiles.syncAccount({ operation, value: safe }); return result.value ?? null;

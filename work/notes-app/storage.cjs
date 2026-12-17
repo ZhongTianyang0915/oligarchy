@@ -52,7 +52,23 @@ async function replaceFile(file, contents) {
   }
 }
 
-function createStore(directory) {
+function createStore(directory, now = () => new Date()) {
+  const archive = path.join(directory, 'backups');
+  async function snapshot(previous, reason) {
+    const date = now();
+    const key = reason === 'import' ? 'before-import' :
+      [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
+    const file = path.join(archive, key+'.sijibak');
+    if(reason !== 'import') {
+      try { await fs.access(file); return; }
+      catch (error) { if (error.code !== 'ENOENT') throw error; }
+    }
+    const { syncCheckpoint, ...state } = previous;
+    const { gzip } = require('node:zlib');
+    await replaceFile(file, await require('node:util').promisify(gzip)(JSON.stringify({format:'siji-backup', version:1, state})));
+    const daily = (await fs.readdir(archive)).filter(name => /^\d{4}-\d{2}-\d{2}\.sijibak$/.test(name)).sort().reverse();
+    for(const expired of daily.slice(7)) await fs.unlink(path.join(archive,expired));
+  }
   const currentFile = path.join(directory, 'notes.json');
   const backupFile = path.join(directory, 'notes.previous.json');
   let pending = Promise.resolve();
@@ -72,12 +88,39 @@ function createStore(directory) {
   }
 
   return {
-    load: () => enqueue(async () => (await recover(await readState(currentFile))).state ?? null),
-    save: (state) => enqueue(async () => {
+    load: (prompt=false) => enqueue(async () => {
+      const current=await readState(currentFile);
+      if(prompt && !current.state) {
+        const previous=await readState(backupFile);
+        const archived=await fs.readdir(archive).catch(err=>{if(err.code!=='ENOENT')throw err;return []});
+        if(current.invalid||!previous.missing||archived.some(f=>f.endsWith('.sijibak'))) {
+          return {recoveryRequired:true,previous:Boolean(previous.state)};
+        }
+      }
+      return (await recover(current)).state??null;
+    }),
+    save: (state, reason) => enqueue(async () => {
       const contents = JSON.stringify(validateState(state));
       const current = await readState(currentFile);
-      if (contents === current.contents) return;
+      if(reason==='recover'){
+        if(current.state)throw new Error('Current data changed. Reopen the app.');
+        if(current.invalid)await fs.copyFile(currentFile,path.join(directory,'notes-damaged-'+randomUUID()+'.json'));
+        await replaceFile(currentFile,contents);
+        return;
+      }
+      if (contents === current.contents && reason !== 'import') return;
       const previous = await recover(current);
+      if (previous.state) {
+        try {
+          await snapshot(previous.state,'daily');
+          if (reason === 'import') await snapshot(previous.state,'import');
+        } catch(error) {
+          if (reason === 'import') throw error;
+          await replaceFile(backupFile, previous.contents);
+          await replaceFile(currentFile, contents);
+          return { backupWarning:true };
+        }
+      }
       await replaceFile(backupFile, previous.contents ?? contents);
       await replaceFile(currentFile, contents);
     }),

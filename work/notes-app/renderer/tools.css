@@ -1,0 +1,69 @@
+/* Workspace preferences, related entries and review dialogs */
+:root[data-density=compact] {--space:4px;--pad:2px;--row:1.4}
+:root[data-density=relaxed] {--space:16px;--pad:9px;--row:2.05}
+:root:is([data-density=compact],[data-density=relaxed]) :is(#task-view,#ledger-records) {gap:var(--space);padding:var(--space)}
+:root:is([data-density=compact],[data-density=relaxed]) :is(#task-view,#ledger-records) .task-day {padding:calc(4px + var(--space)*.6)}
+:root:is([data-density=compact],[data-density=relaxed]) :is(.wide-controls header.app-bar,.wide-controls .toolbar,.ledger-record .entry-details,.task-card button,.library-item){padding-block:var(--pad)}
+:root:is([data-density=compact],[data-density=relaxed]) :is(.editor-row .editor-content,.type-preview) {line-height:var(--row)}
+.type-preview {display:grid;gap:5px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:12px;font-family:var(--appearance-font,inherit);color:var(--fg)}
+.type-preview strong,.sync-pair small {color:var(--accent)}
+.type-preview div {font-size:1.15em}
+#toolbar-preferences,.sync-guide{margin-block:9px;line-height:1.6}
+#toolbar-preferences summary,.sync-guide summary{color:var(--accent);cursor:pointer}
+#toolbar-preferences fieldset {margin-block:8px;border-radius:8px}
+.option-row,.pin-settings label,.overdue-list label,.references header,.detail-sheet header {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.pin-settings label select {min-width:0;max-width:53%}
+.detail-sheet {width:min(92vw,620px);max-height:84dvh;overflow:auto;padding:16px;border-radius:13px}
+.detail-sheet > header {margin-bottom:12px}
+.detail-sheet h2 {font-size:1.2em;margin:0}
+.detail-sheet h3 {font-size:1em;margin-block:18px 10px}
+.detail-sheet > small,.detail-sheet h3,.references small,.overdue-list small {color:var(--muted)}
+.detail-sheet :is(input,select,textarea) {max-width:100%;color:var(--fg);background:var(--bg);padding:8px;border:1px solid var(--border);border-radius:6px}
+.detail-sheet textarea {width:100%}
+.detail-sheet button {margin:3px}
+#insert-commands{width:min(94vw,325px)}
+#insert-commands > button,.recovery-choices button{display:block;text-align:start;width:100%;margin:4px 0;background:transparent}
+#insert-commands > button:is(:focus,:hover),.recovery-choices button[aria-pressed=true]{color:var(--accent);background:var(--selected)}
+.references {width:min(285px,30vw);flex:none;position:relative;padding:12px;overflow:auto;background:var(--bg);border-inline-start:1px solid var(--border);z-index:2}
+.references:not([hidden]) {display:block}
+.references>div button {width:100%;text-align:start;padding:10px 6px;border:0;border-bottom:1px solid var(--border);overflow-wrap:anywhere;white-space:normal;background:transparent;color:var(--accent)}
+.references small {display:block;margin-top:4px}
+.references>div button:hover {background:var(--hover)}
+.focus-mode .references{display:none!important}
+.overdue-list label{margin:0;padding-block:10px;border-bottom:1px solid var(--border)}
+.overdue-list span{flex:1;overflow-wrap:anywhere}
+.overdue-list input {accent-color:var(--accent)}
+#overdue-manager .dialog-actions {flex-wrap:wrap;align-items:center;margin-top:12px}
+#overdue-cancel {color:var(--danger)}
+.report-figures {display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 6px}
+.report-figures div {flex:auto;color:var(--muted);padding:10px;background:var(--bg);border-radius:8px}
+.report-figures strong {display:block;color:var(--fg);font-size:1.05em}
+.category-bar,.report-legend {display:flex;justify-content:space-between;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:.93em;margin-bottom:8px}
+.category-bar span{overflow-wrap:anywhere}
+.category-bar progress{width:100%;height:6px;accent-color:var(--accent)}
+.report-bars {display:flex;gap:3px;height:132px;margin-bottom:10px;border-bottom:1px solid var(--border);padding:4px 0 0}
+.report-bars button {display:flex;flex:1;align-items:end;justify-content:center;gap:2px;height:100%;padding:0;margin:0;border:0;background:transparent;min-width:0}
+.report-bars button[aria-pressed=true]{background:var(--selected)}
+.report-bars i {display:block;max-width:24px;flex:1;border-radius:2px 2px 0 0}
+.report-bars .income {background:var(--accent)}
+.report-bars .expense {background:var(--danger)}
+.report-legend .income {color:var(--accent)}
+.report-legend .expense {color:var(--danger)}
+#ledger-report output {display:block;padding:10px 0;line-height:1.6;font-variant-numeric:tabular-nums}
+#sync-conflict-dialog{width:min(93vw,810px)}
+#sync-conflict-details {max-height:51dvh;white-space:normal}
+.sync-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0;border-bottom:1px solid var(--border)}
+.sync-pair :is(strong,select){grid-column:1/-1}
+.sync-pair div {background:var(--bg);padding:10px;border-radius:6px}
+.sync-pair p{white-space:pre-wrap;max-height:180px;overflow:auto;user-select:text;margin:4px 0}
+.sync-pair strong{overflow-wrap:anywhere}
+.sync-guide ol {padding-inline-start:1.4em}
+#sync-dialog {max-height:87dvh;overflow:auto}
+@media(max-width:760px){
+ .references{position:absolute;inset:0 0 0 auto;width:min(86vw,310px);z-index:8}
+ .report-bars{gap:1px}
+ .report-bars button{gap:1px}
+ .detail-sheet{padding:11px}
+ .sync-pair div{padding:5px}
+ .report-legend {font-size:.8em}
+}
